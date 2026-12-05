@@ -2,13 +2,6 @@ package com.example.format
 
 import kotlin.random.Random
 
-data class MbrPartitionLayout(
-  val partitionStartLba: Long,
-  val partitionSectors: Long,
-  val mbrTypeByte: Int,
-  val diskSignature: Long,
-)
-
 object MbrWriter {
 
   private const val PARTITION_TABLE_OFFSET = 0x1BE
@@ -40,7 +33,7 @@ object MbrWriter {
     totalSectors: Long,
     sectorSizeBytes: Int,
     filesystem: TargetFilesystem,
-  ): MbrPartitionLayout {
+  ): PartitionLayout {
     require(sectorSizeBytes == 512 || sectorSizeBytes == 4096) {
       "Unsupported physical sector size: $sectorSizeBytes bytes"
     }
@@ -54,7 +47,8 @@ object MbrWriter {
     val rawAvailable = (usableTail - alignSectors).coerceAtLeast(1L)
     val clampedSectors = minOf(rawAvailable, MBR_MAX_SECTORS)
 
-    return MbrPartitionLayout(
+    return PartitionLayout(
+      partitionTable = PartitionTableType.MBR,
       partitionStartLba = alignSectors,
       partitionSectors = clampedSectors,
       mbrTypeByte = filesystem.mbrTypeByte,
@@ -62,7 +56,7 @@ object MbrWriter {
     )
   }
 
-  fun buildMbrSector(layout: MbrPartitionLayout, sectorSizeBytes: Int): ByteArray {
+  fun buildMbrSector(layout: PartitionLayout, sectorSizeBytes: Int): ByteArray {
     val sector = ByteArray(sectorSizeBytes)
 
     // Disk signature at 0x1B8
@@ -89,7 +83,7 @@ object MbrWriter {
 
   suspend fun writeCleanMbr(
     device: BlockDevice,
-    layout: MbrPartitionLayout,
+    layout: PartitionLayout,
     onProgress: suspend (String, Float) -> Unit,
   ) {
     val sectorSize = device.sectorSizeBytes

@@ -47,7 +47,7 @@ object Fat32Formatter {
 
   suspend fun format(
     device: BlockDevice,
-    layout: MbrPartitionLayout,
+    layout: PartitionLayout,
     volumeLabel: String,
     requestedClusterBytes: Int,
     onProgress: suspend (String, Float) -> Unit,

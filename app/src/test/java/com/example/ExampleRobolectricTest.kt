@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.example.engine.SafFileHelper
 import com.example.engine.ScannedDocument
@@ -44,8 +45,13 @@ class ExampleRobolectricTest {
 
     composeTestRule.onNodeWithTag("nav_tab_format").performClick()
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithText("MBR Drive Formatter (NTFS / FAT32)").assertIsDisplayed()
+    composeTestRule.onNodeWithText("USB Drive Formatter").assertIsDisplayed()
     composeTestRule.onNodeWithTag("usb_empty_state").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("partition_table_mbr").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("partition_table_gpt").performScrollTo().performClick()
+    composeTestRule.onNodeWithTag("fs_option_exfat").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("fs_option_fat32").performScrollTo().performClick()
+    composeTestRule.onNodeWithTag("fs_option_ntfs").performScrollTo().assertIsDisplayed()
 
     composeTestRule.onNodeWithTag("nav_tab_specs").performClick()
     composeTestRule.waitForIdle()

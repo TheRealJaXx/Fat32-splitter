@@ -6,15 +6,19 @@ import android.content.Context
 import android.content.Intent
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
+import android.net.Uri
 import android.os.Build
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.engine.SafFileHelper
 import com.example.format.ActiveFormatJobConfig
 import com.example.format.DriveFormatCoordinator
+import com.example.format.ExFatFormatter
 import com.example.format.Fat32Formatter
 import com.example.format.FormatJobState
 import com.example.format.MbrWriter
 import com.example.format.NtfsFormatter
+import com.example.format.PartitionTableType
 import com.example.format.TargetFilesystem
 import com.example.format.UsbDriveInfo
 import com.example.format.UsbScsiBlockDevice
@@ -32,12 +36,14 @@ import kotlinx.coroutines.launch
 data class FormatUiState(
   val drives: List<UsbDriveInfo> = emptyList(),
   val selectedDeviceId: Int? = null,
-  val filesystem: TargetFilesystem = TargetFilesystem.MBR_NTFS,
+  val partitionTable: PartitionTableType = PartitionTableType.MBR,
+  val filesystem: TargetFilesystem = TargetFilesystem.EXFAT,
   val volumeLabel: String = "PS3USB",
-  val clusterSizeBytes: Int = TargetFilesystem.MBR_NTFS.defaultClusterBytes,
+  val clusterSizeBytes: Int = TargetFilesystem.EXFAT.defaultClusterBytes,
   val showConfirmDialog: Boolean = false,
   val confirmTypedText: String = "",
   val jobState: FormatJobState = FormatJobState.Idle,
+  val safCheckResult: Pair<Boolean, String>? = null,
 ) {
   val selectedDrive: UsbDriveInfo?
     get() = drives.firstOrNull { it.deviceId == selectedDeviceId } ?: drives.firstOrNull()
@@ -48,6 +54,9 @@ data class FormatUiState(
   val isConfirmPhraseMatched: Boolean
     get() = confirmTypedText.trim() == REQUIRED_CONFIRM_PHRASE
 
+  val formatComboTitle: String
+    get() = "${partitionTable.shortLabel} + ${filesystem.title}"
+
   companion object {
     const val REQUIRED_CONFIRM_PHRASE = "FORMAT"
   }
@@ -57,11 +66,13 @@ class FormatViewModel(application: Application) : AndroidViewModel(application) 
 
   private val _drives = MutableStateFlow<List<UsbDriveInfo>>(emptyList())
   private val _selectedDeviceId = MutableStateFlow<Int?>(null)
-  private val _filesystem = MutableStateFlow(TargetFilesystem.MBR_NTFS)
+  private val _partitionTable = MutableStateFlow(PartitionTableType.MBR)
+  private val _filesystem = MutableStateFlow(TargetFilesystem.EXFAT)
   private val _volumeLabel = MutableStateFlow("PS3USB")
-  private val _clusterSizeBytes = MutableStateFlow(TargetFilesystem.MBR_NTFS.defaultClusterBytes)
+  private val _clusterSizeBytes = MutableStateFlow(TargetFilesystem.EXFAT.defaultClusterBytes)
   private val _showConfirmDialog = MutableStateFlow(false)
   private val _confirmTypedText = MutableStateFlow("")
+  private val _safCheckResult = MutableStateFlow<Pair<Boolean, String>?>(null)
 
   private val _events = MutableSharedFlow<String>(extraBufferCapacity = 4)
   val events: SharedFlow<String> = _events.asSharedFlow()
@@ -70,31 +81,38 @@ class FormatViewModel(application: Application) : AndroidViewModel(application) 
     combine(
       _drives,
       _selectedDeviceId,
+      _partitionTable,
       _filesystem,
       _volumeLabel,
       _clusterSizeBytes,
       _showConfirmDialog,
       _confirmTypedText,
       DriveFormatCoordinator.formatState,
+      _safCheckResult,
     ) { values ->
       @Suppress("UNCHECKED_CAST")
       val drives = values[0] as List<UsbDriveInfo>
       val selectedId = values[1] as Int?
-      val fs = values[2] as TargetFilesystem
-      val label = values[3] as String
-      val cluster = values[4] as Int
-      val showConfirm = values[5] as Boolean
-      val typed = values[6] as String
-      val jobState = values[7] as FormatJobState
+      val table = values[2] as PartitionTableType
+      val fs = values[3] as TargetFilesystem
+      val label = values[4] as String
+      val cluster = values[5] as Int
+      val showConfirm = values[6] as Boolean
+      val typed = values[7] as String
+      val jobState = values[8] as FormatJobState
+      @Suppress("UNCHECKED_CAST")
+      val safCheck = values[9] as Pair<Boolean, String>?
       FormatUiState(
         drives = drives,
         selectedDeviceId = selectedId,
+        partitionTable = table,
         filesystem = fs,
         volumeLabel = label,
         clusterSizeBytes = cluster,
         showConfirmDialog = showConfirm,
         confirmTypedText = typed,
         jobState = jobState,
+        safCheckResult = safCheck,
       )
     }.stateIn(
       scope = viewModelScope,
@@ -129,7 +147,6 @@ class FormatViewModel(application: Application) : AndroidViewModel(application) 
       _selectedDeviceId.value = detected.firstOrNull()?.deviceId
     }
 
-    // Automatically probe permitted drives that haven't been probed yet
     detected.filter { it.hasPermission && !it.probed }.forEach { drive ->
       probeDrive(drive.deviceId)
     }
@@ -228,6 +245,10 @@ class FormatViewModel(application: Application) : AndroidViewModel(application) 
     }
   }
 
+  fun selectPartitionTable(table: PartitionTableType) {
+    _partitionTable.value = table
+  }
+
   fun selectFilesystem(fs: TargetFilesystem) {
     _filesystem.value = fs
     if (_clusterSizeBytes.value !in fs.clusterOptionsBytes) {
@@ -241,6 +262,24 @@ class FormatViewModel(application: Application) : AndroidViewModel(application) 
 
   fun selectClusterSize(bytes: Int) {
     _clusterSizeBytes.value = bytes
+  }
+
+  fun verifySafWriteAccess(treeUri: Uri) {
+    val app = getApplication<Application>()
+    viewModelScope.launch {
+      val result = SafFileHelper.probeTreeWriteAccess(app, treeUri)
+      _safCheckResult.value =
+        result.fold(
+          onSuccess = { msg -> true to msg },
+          onFailure = { err ->
+            false to (err.message ?: "Android blocked folder/file creation on this drive.")
+          },
+        )
+    }
+  }
+
+  fun dismissSafCheckResult() {
+    _safCheckResult.value = null
   }
 
   fun openConfirmDialog() {
@@ -286,12 +325,14 @@ class FormatViewModel(application: Application) : AndroidViewModel(application) 
 
     val sanitizedLabel =
       when (state.filesystem) {
-        TargetFilesystem.MBR_NTFS -> NtfsFormatter.sanitizeVolumeLabel(state.volumeLabel)
-        TargetFilesystem.MBR_FAT32 -> Fat32Formatter.sanitizeVolumeLabel(state.volumeLabel)
+        TargetFilesystem.EXFAT -> ExFatFormatter.sanitizeVolumeLabel(state.volumeLabel)
+        TargetFilesystem.FAT32 -> Fat32Formatter.sanitizeVolumeLabel(state.volumeLabel)
+        TargetFilesystem.NTFS -> NtfsFormatter.sanitizeVolumeLabel(state.volumeLabel)
       }
 
     _showConfirmDialog.value = false
     _confirmTypedText.value = ""
+    _safCheckResult.value = null
 
     SplitTransferService.startFormat(
       context = app,
@@ -299,6 +340,7 @@ class FormatViewModel(application: Application) : AndroidViewModel(application) 
         ActiveFormatJobConfig(
           usbDevice = usbDevice,
           deviceTitle = drive.displayTitle,
+          partitionTable = state.partitionTable,
           filesystem = state.filesystem,
           volumeLabel = sanitizedLabel,
           clusterSizeBytes = state.clusterSizeBytes,

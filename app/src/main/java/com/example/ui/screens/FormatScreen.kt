@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,11 +18,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.material.icons.rounded.DriveFolderUpload
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Refresh
@@ -59,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import com.example.engine.SplitNaming
 import com.example.format.FormatJobState
 import com.example.format.PartitionScheme
+import com.example.format.PartitionTableType
 import com.example.format.TargetFilesystem
 import com.example.format.UsbDriveInfo
 import com.example.ui.FormatUiState
@@ -70,6 +74,7 @@ fun FormatScreen(
   onSelectDrive: (Int) -> Unit,
   onRequestPermission: (Int) -> Unit,
   onProbeDrive: (Int) -> Unit,
+  onSelectPartitionTable: (PartitionTableType) -> Unit,
   onSelectFilesystem: (TargetFilesystem) -> Unit,
   onVolumeLabelChange: (String) -> Unit,
   onSelectClusterSize: (Int) -> Unit,
@@ -78,6 +83,8 @@ fun FormatScreen(
   onConfirmFormat: () -> Unit,
   onDismissConfirmDialog: () -> Unit,
   onDismissJobState: () -> Unit,
+  onTestSafWriteAccess: () -> Unit,
+  onDismissSafCheckResult: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val isBusy = uiState.isFormatting
@@ -130,13 +137,13 @@ fun FormatScreen(
               }
               Spacer(modifier = Modifier.height(10.dp))
               Text(
-                text = "MBR Drive Formatter (NTFS / FAT32)",
+                text = "USB Drive Formatter",
                 style = MaterialTheme.typography.headlineSmall,
               )
               Spacer(modifier = Modifier.height(4.dp))
               Text(
                 text =
-                  "Converts GPT or exFAT flash drives into PS3-compatible MBR + NTFS or MBR + FAT32 directly over USB Host.",
+                  "Format USB drives over OTG with MBR or GPT and exFAT, FAT32, or NTFS. Choose exFAT or FAT32 when copying files directly from Android.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
@@ -183,7 +190,7 @@ fun FormatScreen(
                 Text("No USB OTG drive detected", style = MaterialTheme.typography.titleMedium)
                 Text(
                   text =
-                    "Connect a USB flash drive or external SSD via USB-C OTG adapter, then tap Scan USB. PS3 Assist writes raw MBR and NTFS/FAT32 sectors over Android USB Host without root.",
+                    "Connect a USB flash drive or external SSD via USB-C OTG adapter, then tap Scan USB. PS3 Assist writes raw MBR/GPT partition tables and exFAT, FAT32, or NTFS filesystems without root.",
                   style = MaterialTheme.typography.bodyMedium,
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -211,8 +218,85 @@ fun FormatScreen(
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
           ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                Text(
+                  text = "PARTITION TABLE",
+                  style = MaterialTheme.typography.labelSmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Surface(
+                  color = MaterialTheme.colorScheme.primaryContainer,
+                  shape = MaterialTheme.shapes.extraSmall,
+                ) {
+                  Text(
+                    text = uiState.formatComboTitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                  )
+                }
+              }
+
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+              ) {
+                PartitionTableType.entries.forEach { table ->
+                  val selected = uiState.partitionTable == table
+                  OutlinedCard(
+                    onClick = { if (!isBusy) onSelectPartitionTable(table) },
+                    enabled = !isBusy,
+                    modifier = Modifier.weight(1f).testTag("partition_table_${table.id}"),
+                    shape = MaterialTheme.shapes.small,
+                    colors =
+                      CardDefaults.outlinedCardColors(
+                        containerColor =
+                          if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                          else MaterialTheme.colorScheme.surfaceContainerLow
+                      ),
+                    border =
+                      BorderStroke(
+                        width = if (selected) 1.5.dp else 1.dp,
+                        color =
+                          if (selected) MaterialTheme.colorScheme.primary
+                          else MaterialTheme.colorScheme.outlineVariant,
+                      ),
+                  ) {
+                    Column(
+                      modifier = Modifier.padding(10.dp),
+                      verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                      Text(
+                        text = table.shortLabel,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                      )
+                      Text(
+                        text =
+                          if (table == PartitionTableType.MBR) "PS3 & Legacy (<=2 TiB)"
+                          else "Modern & >2 TiB",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                      )
+                    }
+                  }
+                }
+              }
+
               Text(
-                text = "TARGET PARTITION & FILESYSTEM",
+                text = uiState.partitionTable.description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+
+              HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+              Text(
+                text = "FILESYSTEM",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
@@ -248,7 +332,7 @@ fun FormatScreen(
                         Text(fs.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         Surface(
                           color =
-                            if (fs == TargetFilesystem.MBR_NTFS) MaterialTheme.colorScheme.primaryContainer
+                            if (fs.androidRwSupported) MaterialTheme.colorScheme.tertiaryContainer
                             else MaterialTheme.colorScheme.secondaryContainer,
                           shape = MaterialTheme.shapes.extraSmall,
                         ) {
@@ -256,7 +340,7 @@ fun FormatScreen(
                             text = fs.badge,
                             style = MaterialTheme.typography.labelSmall,
                             color =
-                              if (fs == TargetFilesystem.MBR_NTFS) MaterialTheme.colorScheme.onPrimaryContainer
+                              if (fs.androidRwSupported) MaterialTheme.colorScheme.onTertiaryContainer
                               else MaterialTheme.colorScheme.onSecondaryContainer,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                           )
@@ -282,10 +366,10 @@ fun FormatScreen(
                 label = { Text("Volume Label") },
                 supportingText = {
                   Text(
-                    if (uiState.filesystem == TargetFilesystem.MBR_FAT32) {
-                      "FAT32 stores up to 11 uppercase ASCII characters"
-                    } else {
-                      "NTFS supports up to 32 characters"
+                    when (uiState.filesystem) {
+                      TargetFilesystem.FAT32 -> "FAT32 stores up to 11 uppercase ASCII characters"
+                      TargetFilesystem.EXFAT -> "exFAT supports up to 11 characters"
+                      TargetFilesystem.NTFS -> "NTFS supports up to 32 characters"
                     }
                   )
                 },
@@ -299,7 +383,7 @@ fun FormatScreen(
               )
 
               Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
               ) {
                 uiState.filesystem.clusterOptionsBytes.forEach { clusterBytes ->
@@ -312,6 +396,82 @@ fun FormatScreen(
                     },
                     modifier = Modifier.heightIn(min = 48.dp).testTag("cluster_${clusterBytes / 1024}k"),
                   )
+                }
+              }
+            }
+          }
+        }
+
+        item(key = "android_write_check") {
+          Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.medium,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+          ) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                Column(modifier = Modifier.weight(1f)) {
+                  Text(
+                    text = "Android Mount & Write Check",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                  )
+                  Text(
+                    text = "After formatting, unplug and replug your USB drive, then test whether Android lets apps create folders and copy files onto it.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                OutlinedButton(
+                  onClick = onTestSafWriteAccess,
+                  enabled = !isBusy,
+                  modifier = Modifier.heightIn(min = 48.dp).testTag("verify_saf_write_button"),
+                ) {
+                  Icon(
+                    imageVector = Icons.Rounded.DriveFolderUpload,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                  )
+                  Spacer(modifier = Modifier.width(6.dp))
+                  Text("Test Access")
+                }
+              }
+
+              uiState.safCheckResult?.let { (writable, message) ->
+                Surface(
+                  modifier = Modifier.fillMaxWidth(),
+                  shape = MaterialTheme.shapes.small,
+                  color =
+                    if (writable) MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.55f)
+                    else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f),
+                ) {
+                  Row(
+                    modifier = Modifier.fillMaxWidth().padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                  ) {
+                    Icon(
+                      imageVector = if (writable) Icons.Rounded.CheckCircle else Icons.Rounded.ErrorOutline,
+                      contentDescription = null,
+                      tint =
+                        if (writable) MaterialTheme.colorScheme.tertiary
+                        else MaterialTheme.colorScheme.error,
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                      text = message,
+                      style = MaterialTheme.typography.bodySmall,
+                      modifier = Modifier.weight(1f),
+                    )
+                    IconButton(onClick = onDismissSafCheckResult, modifier = Modifier.minimumInteractiveComponentSize()) {
+                      Icon(imageVector = Icons.Rounded.Close, contentDescription = "Dismiss check")
+                    }
+                  }
                 }
               }
             }
@@ -337,10 +497,10 @@ fun FormatScreen(
               )
               Text(
                 text =
-                  if (uiState.filesystem == TargetFilesystem.MBR_NTFS) {
-                    "Formatting erases all data and writes MBR + NTFS. Note: Most Android phones mount NTFS read-only in the system Files app (for PS3/PC use); choose MBR + FAT32 if you need to copy split files directly from Android."
+                  if (uiState.filesystem == TargetFilesystem.NTFS) {
+                    "Formatting erases all data and writes ${uiState.formatComboTitle}. Note: Most Android phones mount NTFS read-only in the Files app; choose exFAT or FAT32 if you need to copy files directly from Android."
                   } else {
-                    "Formatting writes a fresh MBR + FAT32 partition, wipes GPT headers, and erases all files. Replug the USB drive after formatting so Android mounts it read-write."
+                    "Formatting writes a fresh ${uiState.formatComboTitle} layout and erases all files. Unplug and replug the USB drive after formatting so Android mounts it read-write."
                   },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -378,7 +538,7 @@ fun FormatScreen(
                   selectedDrive == null -> "Connect USB OTG Drive"
                   !selectedDrive.hasPermission -> "Grant USB Access to Continue"
                   !selectedDrive.probed -> "Inspect Drive Sectors"
-                  else -> "Format to ${uiState.filesystem.title}"
+                  else -> "Format to ${uiState.formatComboTitle}"
                 },
               style = MaterialTheme.typography.labelLarge,
             )
@@ -390,7 +550,7 @@ fun FormatScreen(
     if (uiState.showConfirmDialog && selectedDrive != null) {
       FormatTypedConfirmDialog(
         drive = selectedDrive,
-        filesystem = uiState.filesystem,
+        formatComboTitle = uiState.formatComboTitle,
         volumeLabel = uiState.volumeLabel,
         typedText = uiState.confirmTypedText,
         canExecute = uiState.isConfirmPhraseMatched,
@@ -564,7 +724,7 @@ private fun FormatJobStatusCard(
       ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
           Text(
-            text = "FORMATTING TO ${jobState.filesystem.title}",
+            text = "FORMATTING TO ${jobState.partitionTable.shortLabel} + ${jobState.filesystem.title}",
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.primary,
           )
@@ -603,14 +763,14 @@ private fun FormatJobStatusCard(
           Spacer(modifier = Modifier.width(12.dp))
           Column(modifier = Modifier.weight(1f)) {
             Text(
-              text = "Formatted to ${jobState.filesystem.title}",
+              text = "Formatted to ${jobState.formatComboLabel}",
               style = MaterialTheme.typography.titleSmall,
               fontWeight = FontWeight.Bold,
             )
             Text(
               text =
-                if (jobState.filesystem == TargetFilesystem.MBR_NTFS) {
-                  "Label '${jobState.volumeLabel}' verified • ${jobState.clusterSizeBytes / 1024} KiB clusters (${SplitNaming.formatDuration(jobState.elapsedMillis)}). Unplug & replug drive. Note: Android's Files app often mounts NTFS read-only even when formatted cleanly; PS3 (IrisMAN/prepISO) & PCs have full access."
+                if (jobState.filesystem == TargetFilesystem.NTFS) {
+                  "Label '${jobState.volumeLabel}' verified • ${jobState.clusterSizeBytes / 1024} KiB clusters (${SplitNaming.formatDuration(jobState.elapsedMillis)}). Unplug & replug drive. Note: Android's Files app often mounts NTFS read-only; PS3 (IrisMAN/prepISO) & PCs have full write access."
                 } else {
                   "Label '${jobState.volumeLabel}' verified • ${jobState.clusterSizeBytes / 1024} KiB clusters (${SplitNaming.formatDuration(jobState.elapsedMillis)}). Unplug and replug USB drive so Android mounts it read-write."
                 },
@@ -662,7 +822,7 @@ private fun FormatJobStatusCard(
 @Composable
 private fun FormatTypedConfirmDialog(
   drive: UsbDriveInfo,
-  filesystem: TargetFilesystem,
+  formatComboTitle: String,
   volumeLabel: String,
   typedText: String,
   canExecute: Boolean,
@@ -693,7 +853,7 @@ private fun FormatTypedConfirmDialog(
             Text(drive.displayTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             Text(
               text =
-                "Capacity: ${SplitNaming.formatBytesHuman(drive.capacityBytes)} • Target: ${filesystem.title} • Label: ${volumeLabel.ifBlank { "PS3USB" }}",
+                "Capacity: ${SplitNaming.formatBytesHuman(drive.capacityBytes)} • Target: $formatComboTitle • Label: ${volumeLabel.ifBlank { "PS3USB" }}",
               style = MaterialTheme.typography.labelMedium,
             )
             Text(

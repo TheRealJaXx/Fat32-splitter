@@ -70,6 +70,30 @@ object SafFileHelper {
     return treeUri.lastPathSegment?.substringAfterLast(':') ?: "Selected Folder"
   }
 
+  suspend fun probeTreeWriteAccess(context: Context, treeUri: Uri): Result<String> =
+    withContext(Dispatchers.IO) {
+      runCatching {
+        takePersistablePermission(context, treeUri, writeAccess = true)
+        val resolver = context.contentResolver
+        val treeName = resolveTreeDisplayName(context, treeUri)
+        val rootDocId = DocumentsContract.getTreeDocumentId(treeUri)
+        val rootDocUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, rootDocId)
+        val probeName = ".ps3assist_probe_${System.currentTimeMillis()}"
+        val createdUri =
+          DocumentsContract.createDocument(resolver, rootDocUri, SPLIT_PART_MIME_TYPE, probeName)
+            ?: throw IOException("Android denied write access to '$treeName' (mounted read-only).")
+        try {
+          resolver.openOutputStream(createdUri, "w")?.use { out ->
+            out.write(byteArrayOf(0x50, 0x53, 0x33, 0x21))
+            out.flush()
+          } ?: throw IOException("Could not open write stream on '$treeName'.")
+        } finally {
+          runCatching { DocumentsContract.deleteDocument(resolver, createdUri) }
+        }
+        "Read-write verified on '$treeName' — Android can create folders & copy files."
+      }
+    }
+
   suspend fun querySingleDocument(context: Context, uri: Uri): SplitQueueItem? =
     withContext(Dispatchers.IO) {
       val resolver = context.contentResolver

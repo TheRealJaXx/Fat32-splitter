@@ -179,6 +179,11 @@ fun Ps3AssistApp(
       uri?.let(viewModel::onOutputFolderPicked)
     }
 
+  val verifySafWriteLauncher =
+    rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+      uri?.let(formatViewModel::verifySafWriteAccess)
+    }
+
   val notificationPermLauncher =
     rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { _ ->
       // Foreground service runs regardless, notification shown if granted
@@ -217,7 +222,12 @@ fun Ps3AssistApp(
                   shape = MaterialTheme.shapes.extraSmall,
                 ) {
                   Text(
-                    text = if (uiState.activeTab == AppTab.FORMAT) "MBR/NTFS" else "FAT32",
+                    text =
+                      if (uiState.activeTab == AppTab.FORMAT) {
+                        "${formatUiState.partitionTable.shortLabel}+${formatUiState.filesystem.shortLabel}"
+                      } else {
+                        "FAT32"
+                      },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
@@ -368,6 +378,7 @@ fun Ps3AssistApp(
                   onSelectDrive = formatViewModel::selectDrive,
                   onRequestPermission = formatViewModel::requestUsbPermission,
                   onProbeDrive = formatViewModel::probeDrive,
+                  onSelectPartitionTable = formatViewModel::selectPartitionTable,
                   onSelectFilesystem = formatViewModel::selectFilesystem,
                   onVolumeLabelChange = formatViewModel::updateVolumeLabel,
                   onSelectClusterSize = formatViewModel::selectClusterSize,
@@ -379,6 +390,8 @@ fun Ps3AssistApp(
                   },
                   onDismissConfirmDialog = formatViewModel::dismissConfirmDialog,
                   onDismissJobState = formatViewModel::dismissJobState,
+                  onTestSafWriteAccess = { verifySafWriteLauncher.launch(null) },
+                  onDismissSafCheckResult = formatViewModel::dismissSafCheckResult,
                 )
 
               AppTab.SPECS ->

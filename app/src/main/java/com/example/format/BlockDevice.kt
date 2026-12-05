@@ -3,6 +3,26 @@ package com.example.format
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
+enum class PartitionTableType(
+  val id: String,
+  val shortLabel: String,
+  val title: String,
+  val description: String,
+) {
+  MBR(
+    id = "mbr",
+    shortLabel = "MBR",
+    title = "MBR Partition Table",
+    description = "Universal PS3 XMB / multiMAN / IrisMAN compatibility and Android/PC support (up to 2 TiB).",
+  ),
+  GPT(
+    id = "gpt",
+    shortLabel = "GPT",
+    title = "GPT (GUID Partition Table)",
+    description = "Modern standard for >2 TiB drives, Android, Windows & macOS. Works with PS3 prepISO/IrisMAN.",
+  ),
+}
+
 enum class PartitionScheme(val label: String) {
   MBR("MBR"),
   GPT("GPT"),
@@ -12,32 +32,61 @@ enum class PartitionScheme(val label: String) {
 
 enum class TargetFilesystem(
   val id: String,
+  val shortLabel: String,
   val title: String,
   val mbrTypeByte: Int,
   val badge: String,
+  val androidRwSupported: Boolean,
+  val maxLabelLength: Int,
   val description: String,
   val defaultClusterBytes: Int,
   val clusterOptionsBytes: List<Int>,
 ) {
-  MBR_NTFS(
-    id = "mbr_ntfs",
-    title = "MBR + NTFS",
+  EXFAT(
+    id = "exfat",
+    shortLabel = "exFAT",
+    title = "exFAT",
     mbrTypeByte = 0x07,
-    badge = ">4 GiB ISOs (IrisMAN / prepISO / PC)",
-    description = "Stores >4 GiB ISOs without splitting for PS3 prepISO/IrisMAN & PCs. Many Android phones mount NTFS read-only.",
-    defaultClusterBytes = 4096,
-    clusterOptionsBytes = listOf(4096, 8192, 16384, 32768, 65536),
+    badge = "Android R/W + >4 GiB Files",
+    androidRwSupported = true,
+    maxLabelLength = 11,
+    description = "Mounts read-write natively on modern Android phones with no 4 GiB limit. Supported by Windows, macOS & PS3 prepISO/IrisMAN.",
+    defaultClusterBytes = 32768,
+    clusterOptionsBytes = listOf(4096, 16384, 32768, 65536, 131072),
   ),
-  MBR_FAT32(
-    id = "mbr_fat32",
-    title = "MBR + FAT32",
+  FAT32(
+    id = "fat32",
+    shortLabel = "FAT32",
+    title = "FAT32",
     mbrTypeByte = 0x0C,
-    badge = "Android R/W + PS3 XMB & multiMAN",
-    description = "Mounts read-write on Android phones and works natively on PS3 XMB & multiMAN. Pair with Split tab for >4 GiB files.",
+    badge = "Universal Android R/W + PS3 XMB",
+    androidRwSupported = true,
+    maxLabelLength = 11,
+    description = "Read-write on virtually every Android device and native PS3 XMB & multiMAN. Pair with Split tab for files over 4 GiB.",
     defaultClusterBytes = 32768,
     clusterOptionsBytes = listOf(4096, 8192, 16384, 32768),
   ),
+  NTFS(
+    id = "ntfs",
+    shortLabel = "NTFS",
+    title = "NTFS",
+    mbrTypeByte = 0x07,
+    badge = "PS3 & PC >4 GiB • Android Read-Only",
+    androidRwSupported = false,
+    maxLabelLength = 32,
+    description = "For >4 GiB PS3 ISOs (IrisMAN/prepISO) & PC transfers. Most Android phones mount NTFS read-only and block file copying.",
+    defaultClusterBytes = 4096,
+    clusterOptionsBytes = listOf(4096, 8192, 16384, 32768, 65536),
+  ),
 }
+
+data class PartitionLayout(
+  val partitionTable: PartitionTableType,
+  val partitionStartLba: Long,
+  val partitionSectors: Long,
+  val mbrTypeByte: Int,
+  val diskSignature: Long,
+)
 
 data class UsbDriveInfo(
   val deviceId: Int,
@@ -72,6 +121,7 @@ sealed interface FormatJobState {
 
   data class Formatting(
     val deviceTitle: String,
+    val partitionTable: PartitionTableType,
     val filesystem: TargetFilesystem,
     val stageLabel: String,
     val progress: Float,
@@ -79,6 +129,7 @@ sealed interface FormatJobState {
 
   data class Completed(
     val deviceTitle: String,
+    val partitionTable: PartitionTableType,
     val filesystem: TargetFilesystem,
     val volumeLabel: String,
     val partitionStartLba: Long,
@@ -86,7 +137,10 @@ sealed interface FormatJobState {
     val sectorSizeBytes: Int,
     val clusterSizeBytes: Int,
     val elapsedMillis: Long,
-  ) : FormatJobState
+  ) : FormatJobState {
+    val formatComboLabel: String
+      get() = "${partitionTable.shortLabel} + ${filesystem.title}"
+  }
 
   data class Failed(val message: String) : FormatJobState
 }

@@ -93,7 +93,7 @@ class SplitTransferService : Service() {
         }
         startForegroundWithNotification(
           title = "Formatting ${config.deviceTitle}",
-          detail = "Writing ${config.filesystem.title} structures...",
+          detail = "Writing ${config.partitionTable.shortLabel} + ${config.filesystem.title} structures...",
           progressPercent = 0,
           indeterminate = false,
         )
@@ -469,6 +469,7 @@ class SplitTransferService : Service() {
           DriveFormatCoordinator.setState(
             FormatJobState.Formatting(
               deviceTitle = config.deviceTitle,
+              partitionTable = config.partitionTable,
               filesystem = config.filesystem,
               stageLabel = "Claiming USB Mass Storage interface...",
               progress = 0.02f,
@@ -480,6 +481,7 @@ class SplitTransferService : Service() {
               DriveFormatCoordinator.formatBlockDevice(
                 device = blockDev,
                 deviceTitle = config.deviceTitle,
+                partitionTable = config.partitionTable,
                 filesystem = config.filesystem,
                 volumeLabel = config.volumeLabel,
                 clusterSizeBytes = config.clusterSizeBytes,
@@ -487,6 +489,7 @@ class SplitTransferService : Service() {
                   DriveFormatCoordinator.setState(
                     FormatJobState.Formatting(
                       deviceTitle = config.deviceTitle,
+                      partitionTable = config.partitionTable,
                       filesystem = config.filesystem,
                       stageLabel = stage,
                       progress = pct,
@@ -501,7 +504,7 @@ class SplitTransferService : Service() {
               )
             DriveFormatCoordinator.setState(completed)
             postCompletionNotification(
-              title = "Drive formatted (${config.filesystem.title})",
+              title = "Drive formatted (${completed.formatComboLabel})",
               detail = "${config.deviceTitle} is ready. Unplug and replug to mount.",
             )
           }
