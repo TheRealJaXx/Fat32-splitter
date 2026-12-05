@@ -3,11 +3,12 @@ package com.example
 import android.content.Context
 import android.net.Uri
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import com.example.engine.SafFileHelper
 import com.example.engine.ScannedDocument
@@ -47,11 +48,18 @@ class ExampleRobolectricTest {
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithText("USB Drive Formatter").assertIsDisplayed()
     composeTestRule.onNodeWithTag("usb_empty_state").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("partition_table_mbr").performScrollTo().assertIsDisplayed()
-    composeTestRule.onNodeWithTag("partition_table_gpt").performScrollTo().performClick()
-    composeTestRule.onNodeWithTag("fs_option_exfat").performScrollTo().assertIsDisplayed()
-    composeTestRule.onNodeWithTag("fs_option_fat32").performScrollTo().performClick()
-    composeTestRule.onNodeWithTag("fs_option_ntfs").performScrollTo().assertIsDisplayed()
+
+    val formatList = composeTestRule.onNodeWithTag("format_options_list")
+    formatList.performScrollToNode(hasTestTag("partition_table_mbr"))
+    composeTestRule.onNodeWithTag("partition_table_mbr").assertIsDisplayed()
+    formatList.performScrollToNode(hasTestTag("partition_table_gpt"))
+    composeTestRule.onNodeWithTag("partition_table_gpt").performClick()
+    formatList.performScrollToNode(hasTestTag("fs_option_exfat"))
+    composeTestRule.onNodeWithTag("fs_option_exfat").assertIsDisplayed()
+    formatList.performScrollToNode(hasTestTag("fs_option_fat32"))
+    composeTestRule.onNodeWithTag("fs_option_fat32").performClick()
+    formatList.performScrollToNode(hasTestTag("fs_option_ntfs"))
+    composeTestRule.onNodeWithTag("fs_option_ntfs").assertIsDisplayed()
 
     composeTestRule.onNodeWithTag("nav_tab_specs").performClick()
     composeTestRule.waitForIdle()

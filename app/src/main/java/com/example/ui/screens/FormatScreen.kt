@@ -93,7 +93,7 @@ fun FormatScreen(
   Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
     Column(modifier = Modifier.fillMaxSize().widthIn(max = 840.dp)) {
       LazyColumn(
-        modifier = Modifier.weight(1f).fillMaxWidth(),
+        modifier = Modifier.weight(1f).fillMaxWidth().testTag("format_options_list"),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
@@ -210,14 +210,14 @@ fun FormatScreen(
           }
         }
 
-        item(key = "fs_config") {
+        item(key = "partition_table_config") {
           Card(
             modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.medium,
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
           ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
               Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -292,72 +292,79 @@ fun FormatScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
+            }
+          }
+        }
 
-              HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        item(key = "filesystem_header") {
+          Text(
+            text = "FILESYSTEM",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
 
-              Text(
-                text = "FILESYSTEM",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-              )
-
-              Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                TargetFilesystem.entries.forEach { fs ->
-                  val selected = uiState.filesystem == fs
-                  OutlinedCard(
-                    onClick = { if (!isBusy) onSelectFilesystem(fs) },
-                    enabled = !isBusy,
-                    modifier = Modifier.fillMaxWidth().testTag("fs_option_${fs.id}"),
-                    shape = MaterialTheme.shapes.small,
-                    colors =
-                      CardDefaults.outlinedCardColors(
-                        containerColor =
-                          if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                          else MaterialTheme.colorScheme.surfaceContainerLow
-                      ),
-                    border =
-                      BorderStroke(
-                        width = if (selected) 1.5.dp else 1.dp,
-                        color =
-                          if (selected) MaterialTheme.colorScheme.primary
-                          else MaterialTheme.colorScheme.outlineVariant,
-                      ),
-                  ) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                      Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                      ) {
-                        Text(fs.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        Surface(
-                          color =
-                            if (fs.androidRwSupported) MaterialTheme.colorScheme.tertiaryContainer
-                            else MaterialTheme.colorScheme.secondaryContainer,
-                          shape = MaterialTheme.shapes.extraSmall,
-                        ) {
-                          Text(
-                            text = fs.badge,
-                            style = MaterialTheme.typography.labelSmall,
-                            color =
-                              if (fs.androidRwSupported) MaterialTheme.colorScheme.onTertiaryContainer
-                              else MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                          )
-                        }
-                      }
-                      Text(
-                        text = fs.description,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                      )
-                    }
-                  }
+        items(items = TargetFilesystem.entries, key = { "fs_${it.id}" }) { fs ->
+          val selected = uiState.filesystem == fs
+          OutlinedCard(
+            onClick = { if (!isBusy) onSelectFilesystem(fs) },
+            enabled = !isBusy,
+            modifier = Modifier.fillMaxWidth().testTag("fs_option_${fs.id}"),
+            shape = MaterialTheme.shapes.medium,
+            colors =
+              CardDefaults.outlinedCardColors(
+                containerColor =
+                  if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                  else MaterialTheme.colorScheme.surfaceContainer
+              ),
+            border =
+              BorderStroke(
+                width = if (selected) 1.5.dp else 1.dp,
+                color =
+                  if (selected) MaterialTheme.colorScheme.primary
+                  else MaterialTheme.colorScheme.outlineVariant,
+              ),
+          ) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                Text(fs.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Surface(
+                  color =
+                    if (fs.androidRwSupported) MaterialTheme.colorScheme.tertiaryContainer
+                    else MaterialTheme.colorScheme.secondaryContainer,
+                  shape = MaterialTheme.shapes.extraSmall,
+                ) {
+                  Text(
+                    text = fs.badge,
+                    style = MaterialTheme.typography.labelSmall,
+                    color =
+                      if (fs.androidRwSupported) MaterialTheme.colorScheme.onTertiaryContainer
+                      else MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                  )
                 }
               }
+              Text(
+                text = fs.description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
+          }
+        }
 
-              HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
+        item(key = "volume_cluster_config") {
+          Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.medium,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+          ) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
               OutlinedTextField(
                 value = uiState.volumeLabel,
                 onValueChange = onVolumeLabelChange,
@@ -375,6 +382,8 @@ fun FormatScreen(
                 },
                 modifier = Modifier.fillMaxWidth().testTag("volume_label_input"),
               )
+
+              HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
               Text(
                 text = "ALLOCATION UNIT (CLUSTER SIZE)",
