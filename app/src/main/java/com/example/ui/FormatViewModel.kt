@@ -249,6 +249,11 @@ class FormatViewModel(application: Application) : AndroidViewModel(application) 
     _partitionTable.value = table
   }
 
+  fun presetMbrFat32() {
+    _partitionTable.value = PartitionTableType.MBR
+    selectFilesystem(TargetFilesystem.FAT32)
+  }
+
   fun selectFilesystem(fs: TargetFilesystem) {
     _filesystem.value = fs
     if (_clusterSizeBytes.value !in fs.clusterOptionsBytes) {

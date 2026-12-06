@@ -3,6 +3,7 @@
     <string name="app_tagline">FAT32 Splitter &amp; USB Drive Formatter</string>
     <string name="tab_split">Split</string>
     <string name="tab_join">Merge</string>
+    <string name="tab_ps2">PS2</string>
     <string name="tab_format">Format</string>
     <string name="tab_tools">Specs</string>
     <string name="action_pick_files">Pick Files</string>

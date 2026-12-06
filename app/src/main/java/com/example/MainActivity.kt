@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.CallMerge
 import androidx.compose.material.icons.automirrored.rounded.CallSplit
+import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Usb
 import androidx.compose.material3.CenterAlignedTopAppBar
@@ -64,9 +65,11 @@ import com.example.model.AppTab
 import com.example.model.ThemeMode
 import com.example.ui.FormatViewModel
 import com.example.ui.MainViewModel
+import com.example.ui.Ps2ViewModel
 import com.example.ui.components.CustomChunkSizeDialog
 import com.example.ui.screens.FormatScreen
 import com.example.ui.screens.JoinScreen
+import com.example.ui.screens.Ps2AssistScreen
 import com.example.ui.screens.SpecsScreen
 import com.example.ui.screens.SplitScreen
 import com.example.ui.theme.Split666Theme
@@ -86,9 +89,11 @@ class MainActivity : ComponentActivity() {
 fun Ps3AssistApp(
   viewModel: MainViewModel = viewModel(),
   formatViewModel: FormatViewModel = viewModel(),
+  ps2ViewModel: Ps2ViewModel = viewModel(),
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   val formatUiState by formatViewModel.uiState.collectAsStateWithLifecycle()
+  val ps2UiState by ps2ViewModel.uiState.collectAsStateWithLifecycle()
   val context = LocalContext.current
   val snackbarHostState = remember { SnackbarHostState() }
 
@@ -107,6 +112,12 @@ fun Ps3AssistApp(
 
   LaunchedEffect(Unit) {
     formatViewModel.events.collect { msg ->
+      snackbarHostState.showSnackbar(msg)
+    }
+  }
+
+  LaunchedEffect(Unit) {
+    ps2ViewModel.events.collect { msg ->
       snackbarHostState.showSnackbar(msg)
     }
   }
@@ -184,6 +195,16 @@ fun Ps3AssistApp(
       uri?.let(formatViewModel::verifySafWriteAccess)
     }
 
+  val ps2DriveLauncher =
+    rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+      uri?.let(ps2ViewModel::onTargetDrivePicked)
+    }
+
+  val ps2CheckFilesLauncher =
+    rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+      ps2ViewModel.checkPs2Files(uris)
+    }
+
   val notificationPermLauncher =
     rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { _ ->
       // Foreground service runs regardless, notification shown if granted
@@ -223,10 +244,10 @@ fun Ps3AssistApp(
                 ) {
                   Text(
                     text =
-                      if (uiState.activeTab == AppTab.FORMAT) {
-                        "${formatUiState.partitionTable.shortLabel}+${formatUiState.filesystem.shortLabel}"
-                      } else {
-                        "FAT32"
+                      when (uiState.activeTab) {
+                        AppTab.PS2 -> "PS2 • FAT32"
+                        AppTab.FORMAT -> "${formatUiState.partitionTable.shortLabel}+${formatUiState.filesystem.shortLabel}"
+                        else -> "FAT32"
                       },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -265,6 +286,15 @@ fun Ps3AssistApp(
                 },
                 label = { Text(stringResource(R.string.tab_join)) },
                 modifier = Modifier.testTag("nav_tab_join"),
+              )
+              NavigationBarItem(
+                selected = uiState.activeTab == AppTab.PS2,
+                onClick = { viewModel.selectTab(AppTab.PS2) },
+                icon = {
+                  Icon(Icons.Rounded.SportsEsports, contentDescription = "PS2 Assist PS2SMB builder")
+                },
+                label = { Text(stringResource(R.string.tab_ps2)) },
+                modifier = Modifier.testTag("nav_tab_ps2"),
               )
               NavigationBarItem(
                 selected = uiState.activeTab == AppTab.FORMAT,
@@ -311,6 +341,15 @@ fun Ps3AssistApp(
                 },
                 label = { Text(stringResource(R.string.tab_join)) },
                 modifier = Modifier.testTag("rail_tab_join"),
+              )
+              NavigationRailItem(
+                selected = uiState.activeTab == AppTab.PS2,
+                onClick = { viewModel.selectTab(AppTab.PS2) },
+                icon = {
+                  Icon(Icons.Rounded.SportsEsports, contentDescription = "PS2 Assist PS2SMB builder")
+                },
+                label = { Text(stringResource(R.string.tab_ps2)) },
+                modifier = Modifier.testTag("rail_tab_ps2"),
               )
               NavigationRailItem(
                 selected = uiState.activeTab == AppTab.FORMAT,
@@ -369,6 +408,24 @@ fun Ps3AssistApp(
                   },
                   onCancelTransfer = viewModel::cancelTransfer,
                   onDismissProgress = viewModel::dismissProgressState,
+                )
+
+              AppTab.PS2 ->
+                Ps2AssistScreen(
+                  uiState = ps2UiState,
+                  onPickFat32Drive = { ps2DriveLauncher.launch(null) },
+                  onOpenFat32Formatter = {
+                    formatViewModel.presetMbrFat32()
+                    viewModel.selectTab(AppTab.FORMAT)
+                  },
+                  onSelectRootMode = ps2ViewModel::selectRootMode,
+                  onToggleFolder = ps2ViewModel::toggleFolder,
+                  onSelectDefaults = ps2ViewModel::selectDefaultFolders,
+                  onSelectAll = ps2ViewModel::selectAllFolders,
+                  onBuildFolders = ps2ViewModel::buildFolders,
+                  onPickFilesToCheck = { ps2CheckFilesLauncher.launch(arrayOf("*/*")) },
+                  onClearCheckedFiles = ps2ViewModel::clearCheckedFiles,
+                  onDismissStatus = ps2ViewModel::dismissStatus,
                 )
 
               AppTab.FORMAT ->

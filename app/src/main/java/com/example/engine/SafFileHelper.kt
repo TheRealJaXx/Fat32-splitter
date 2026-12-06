@@ -222,20 +222,64 @@ object SafFileHelper {
     val segments = relativeFilePath.split('/').dropLast(1).filter { it.isNotBlank() }
 
     for (segment in segments) {
-      val existing = findChildByName(resolver, treeUri, currentDocUri, segment)
-      if (existing != null && existing.isDirectory) {
-        currentDocUri = existing.uri
-      } else {
-        currentDocUri =
-          DocumentsContract.createDocument(
-            resolver,
-            currentDocUri,
-            DocumentsContract.Document.MIME_TYPE_DIR,
-            segment,
-          ) ?: throw IOException("Could not create folder: $segment")
-      }
+      currentDocUri = ensureSingleDirectory(resolver, treeUri, currentDocUri, segment)
     }
     return currentDocUri
+  }
+
+  fun ensureSingleDirectory(
+    resolver: ContentResolver,
+    treeUri: Uri,
+    parentDocUri: Uri,
+    folderName: String,
+  ): Uri {
+    val existing = findChildByName(resolver, treeUri, parentDocUri, folderName, ignoreCase = true)
+    if (existing != null && existing.isDirectory) {
+      return existing.uri
+    }
+    return DocumentsContract.createDocument(
+      resolver,
+      parentDocUri,
+      DocumentsContract.Document.MIME_TYPE_DIR,
+      folderName,
+    ) ?: throw IOException("Could not create folder: $folderName")
+  }
+
+  fun findChildDirectoryUri(
+    resolver: ContentResolver,
+    treeUri: Uri,
+    parentDocUri: Uri,
+    folderName: String,
+  ): Uri? {
+    val child = findChildByName(resolver, treeUri, parentDocUri, folderName, ignoreCase = true)
+    return if (child != null && child.isDirectory) child.uri else null
+  }
+
+  fun listChildDirectoryNames(
+    resolver: ContentResolver,
+    treeUri: Uri,
+    parentDocUri: Uri,
+  ): Set<String> {
+    val parentDocId = DocumentsContract.getDocumentId(parentDocUri)
+    val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId)
+    val projection =
+      arrayOf(
+        DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+        DocumentsContract.Document.COLUMN_MIME_TYPE,
+      )
+    val dirs = linkedSetOf<String>()
+    resolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
+      val nameCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+      val mimeCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
+      while (cursor.moveToNext()) {
+        val mime = if (mimeCol >= 0) cursor.getString(mimeCol) else null
+        val name = if (nameCol >= 0) cursor.getString(nameCol) else null
+        if (mime == DocumentsContract.Document.MIME_TYPE_DIR && !name.isNullOrBlank()) {
+          dirs.add(name)
+        }
+      }
+    }
+    return dirs
   }
 
   fun createOrReplaceDocument(
@@ -277,6 +321,7 @@ object SafFileHelper {
     treeUri: Uri,
     parentDocUri: Uri,
     targetName: String,
+    ignoreCase: Boolean = false,
   ): ChildInfo? {
     val parentDocId = DocumentsContract.getDocumentId(parentDocUri)
     val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId)
@@ -292,7 +337,7 @@ object SafFileHelper {
       val mimeCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
       while (cursor.moveToNext()) {
         val name = if (nameCol >= 0) cursor.getString(nameCol) else null
-        if (name == targetName) {
+        if (name != null && name.equals(targetName, ignoreCase = ignoreCase)) {
           val docId = cursor.getString(idCol)
           val mime = if (mimeCol >= 0) cursor.getString(mimeCol) else null
           val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)

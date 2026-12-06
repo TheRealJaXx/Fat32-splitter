@@ -5,6 +5,7 @@ import android.net.Uri
 enum class AppTab {
   SPLIT,
   JOIN,
+  PS2,
   FORMAT,
   SPECS,
 }
