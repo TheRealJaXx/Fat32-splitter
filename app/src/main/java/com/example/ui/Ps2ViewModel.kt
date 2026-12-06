@@ -10,6 +10,11 @@ import com.example.engine.Ps2RootMode
 import com.example.engine.Ps2SmbBuilder
 import com.example.engine.Ps2SmbFolder
 import com.example.engine.SafFileHelper
+import com.example.engine.SplitNaming
+import com.example.model.TransferProgressState
+import com.example.service.ActivePs2GameJobConfig
+import com.example.service.SplitTransferService
+import com.example.service.TransferCoordinator
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -32,6 +37,17 @@ data class Ps2UiState(
   val lastBuildSummary: Ps2BuildSummary? = null,
   val buildError: String? = null,
   val checkedFiles: List<Ps2FileClassification> = emptyList(),
+  val selectedIsoUri: Uri? = null,
+  val selectedIsoName: String? = null,
+  val selectedIsoSizeBytes: Long = 0L,
+  val isParsingIso: Boolean = false,
+  val detectedFromSystemCnf: Boolean = false,
+  val gameTitle: String = "",
+  val gameId: String = "SLUS_000.00",
+  val mediaTypeByte: Int = Ps2SmbBuilder.PS2_MEDIA_DVD,
+  val splitAsUlCfg: Boolean = true,
+  val verifyChecksums: Boolean = true,
+  val ps2TransferState: TransferProgressState = TransferProgressState.Idle,
 ) {
   val effectiveTargetLabel: String?
     get() =
@@ -42,6 +58,23 @@ data class Ps2UiState(
           name
         }
       }
+
+  val exceedsFat32SingleFile: Boolean
+    get() = selectedIsoSizeBytes > Ps2SmbBuilder.FAT32_MAX_FILE_BYTES
+
+  val effectiveSplitAsUlCfg: Boolean
+    get() = exceedsFat32SingleFile || splitAsUlCfg
+
+  val expectedUlPartCount: Int
+    get() =
+      if (selectedIsoSizeBytes <= 0L) 1
+      else SplitNaming.calculatePartCount(selectedIsoSizeBytes, Ps2SmbBuilder.PS2_UL_CHUNK_BYTES)
+
+  val previewFirstPartName: String
+    get() = Ps2SmbBuilder.ulPartFileName(gameTitle.ifBlank { "PS2_Game" }, gameId, 0)
+
+  val previewLastPartName: String
+    get() = Ps2SmbBuilder.ulPartFileName(gameTitle.ifBlank { "PS2_Game" }, gameId, expectedUlPartCount - 1)
 }
 
 class Ps2ViewModel(application: Application) : AndroidViewModel(application) {
@@ -51,6 +84,18 @@ class Ps2ViewModel(application: Application) : AndroidViewModel(application) {
 
   private val _events = MutableSharedFlow<String>(extraBufferCapacity = 4)
   val events: SharedFlow<String> = _events.asSharedFlow()
+
+  init {
+    viewModelScope.launch {
+      TransferCoordinator.ps2ProgressState.collect { progress ->
+        _uiState.update { it.copy(ps2TransferState = progress) }
+        if (progress is TransferProgressState.Completed) {
+          val state = _uiState.value
+          state.targetTreeUri?.let { uri -> inspectCurrentTree(uri, state.rootMode) }
+        }
+      }
+    }
+  }
 
   fun onTargetDrivePicked(treeUri: Uri) {
     val app = getApplication<Application>()
@@ -96,6 +141,135 @@ class Ps2ViewModel(application: Application) : AndroidViewModel(application) {
         }
       }
     }
+  }
+
+  fun onPs2IsoPicked(uri: Uri) {
+    val app = getApplication<Application>()
+    SafFileHelper.takePersistablePermission(app, uri, writeAccess = false)
+    viewModelScope.launch {
+      _uiState.update { it.copy(isParsingIso = true) }
+      val doc = SafFileHelper.querySingleDocument(app, uri)
+      if (doc == null) {
+        _uiState.update { it.copy(isParsingIso = false) }
+        _events.tryEmit("Unable to read selected PS2 ISO")
+        return@launch
+      }
+      val meta =
+        Ps2SmbBuilder.extractPs2IsoMetadata(
+          context = app,
+          uri = uri,
+          fallbackFileName = doc.displayName,
+          sizeBytes = doc.sizeBytes,
+        )
+      val mustSplit = doc.sizeBytes > Ps2SmbBuilder.FAT32_MAX_FILE_BYTES
+      _uiState.update {
+        it.copy(
+          selectedIsoUri = uri,
+          selectedIsoName = doc.displayName,
+          selectedIsoSizeBytes = doc.sizeBytes,
+          isParsingIso = false,
+          detectedFromSystemCnf = meta.detectedFromSystemCnf,
+          gameTitle = meta.gameTitle,
+          gameId = meta.gameId,
+          mediaTypeByte = meta.suggestedMediaTypeByte,
+          splitAsUlCfg = mustSplit,
+          ps2TransferState = TransferProgressState.Idle,
+        )
+      }
+    }
+  }
+
+  fun updateGameTitle(title: String) {
+    _uiState.update { it.copy(gameTitle = title.take(31)) }
+  }
+
+  fun updateGameId(id: String) {
+    _uiState.update { it.copy(gameId = id.take(15)) }
+  }
+
+  fun selectMediaType(mediaTypeByte: Int) {
+    _uiState.update { it.copy(mediaTypeByte = mediaTypeByte) }
+  }
+
+  fun setSplitAsUlCfg(split: Boolean) {
+    _uiState.update { state ->
+      val enforced = state.exceedsFat32SingleFile || split
+      state.copy(splitAsUlCfg = enforced)
+    }
+  }
+
+  fun toggleVerifyChecksums() {
+    _uiState.update { it.copy(verifyChecksums = !it.verifyChecksums) }
+  }
+
+  fun clearSelectedIso() {
+    _uiState.update {
+      it.copy(
+        selectedIsoUri = null,
+        selectedIsoName = null,
+        selectedIsoSizeBytes = 0L,
+        detectedFromSystemCnf = false,
+        gameTitle = "",
+        gameId = "SLUS_000.00",
+        ps2TransferState = TransferProgressState.Idle,
+      )
+    }
+  }
+
+  fun startPs2GameJob(overwriteExisting: Boolean = true) {
+    val state = _uiState.value
+    val treeUri = state.targetTreeUri
+    val isoUri = state.selectedIsoUri
+    val isoName = state.selectedIsoName
+    if (treeUri == null) {
+      _events.tryEmit("Choose your FAT32 USB drive or folder first")
+      return
+    }
+    if (isoUri == null || isoName == null) {
+      _events.tryEmit("Pick a PS2 ISO image first")
+      return
+    }
+    if (state.ps2TransferState is TransferProgressState.Running) return
+
+    val app = getApplication<Application>()
+    TransferCoordinator.setPs2Progress(
+      TransferProgressState.Running(
+        isJoinMode = false,
+        currentFileName = state.gameTitle.ifBlank { isoName },
+        currentPartLabel = "Preparing transfer...",
+        fileIndex = 1,
+        totalFiles = 1,
+        bytesProcessed = 0L,
+        totalBytes = state.selectedIsoSizeBytes,
+        speedBytesPerSec = 0L,
+        elapsedMillis = 0L,
+      )
+    )
+    SplitTransferService.startPs2Game(
+      context = app,
+      config =
+        ActivePs2GameJobConfig(
+          sourceUri = isoUri,
+          sourceName = isoName,
+          sourceSizeBytes = state.selectedIsoSizeBytes,
+          outputTreeUri = treeUri,
+          rootMode = state.rootMode,
+          splitAsUlCfg = state.effectiveSplitAsUlCfg,
+          gameTitle = state.gameTitle.ifBlank { Ps2SmbBuilder.deriveTitleFromFileName(isoName) },
+          gameId = state.gameId.ifBlank { "SLUS_000.00" },
+          mediaTypeByte = state.mediaTypeByte,
+          verifyChecksums = state.verifyChecksums,
+          overwriteExisting = overwriteExisting,
+        ),
+    )
+  }
+
+  fun cancelPs2GameJob() {
+    SplitTransferService.cancel(getApplication())
+  }
+
+  fun dismissPs2TransferState() {
+    TransferCoordinator.setPs2Progress(TransferProgressState.Idle)
   }
 
   fun toggleFolder(folder: Ps2SmbFolder) {

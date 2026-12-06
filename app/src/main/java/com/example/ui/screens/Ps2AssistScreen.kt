@@ -59,6 +59,16 @@ fun Ps2AssistScreen(
   onPickFat32Drive: () -> Unit,
   onOpenFat32Formatter: () -> Unit,
   onSelectRootMode: (Ps2RootMode) -> Unit,
+  onPickPs2Iso: () -> Unit,
+  onClearPs2Iso: () -> Unit,
+  onGameTitleChange: (String) -> Unit,
+  onGameIdChange: (String) -> Unit,
+  onSelectMediaType: (Int) -> Unit,
+  onSelectSplitMode: (Boolean) -> Unit,
+  onToggleVerifyChecksum: () -> Unit,
+  onStartPs2Game: () -> Unit,
+  onCancelPs2Game: () -> Unit,
+  onDismissPs2TransferState: () -> Unit,
   onToggleFolder: (Ps2SmbFolder) -> Unit,
   onSelectDefaults: () -> Unit,
   onSelectAll: () -> Unit,
@@ -277,6 +287,23 @@ fun Ps2AssistScreen(
           }
         }
 
+        item(key = "ps2_game_splitter") {
+          Ps2GameSplitterCard(
+            uiState = uiState,
+            isBusy = isBusy,
+            onPickPs2Iso = onPickPs2Iso,
+            onClearPs2Iso = onClearPs2Iso,
+            onGameTitleChange = onGameTitleChange,
+            onGameIdChange = onGameIdChange,
+            onSelectMediaType = onSelectMediaType,
+            onSelectSplitMode = onSelectSplitMode,
+            onToggleVerifyChecksum = onToggleVerifyChecksum,
+            onStartPs2Game = onStartPs2Game,
+            onCancelPs2Game = onCancelPs2Game,
+            onDismissTransferState = onDismissPs2TransferState,
+          )
+        }
+
         item(key = "ps2_folders_header") {
           Row(
             modifier = Modifier.fillMaxWidth(),
@@ -284,7 +311,7 @@ fun Ps2AssistScreen(
             verticalAlignment = Alignment.CenterVertically,
           ) {
             Text(
-              text = "2. PS2SMB FOLDERS (${uiState.selectedFolders.size}/${Ps2SmbFolder.entries.size})",
+              text = "3. PS2SMB FOLDERS (${uiState.selectedFolders.size}/${Ps2SmbFolder.entries.size})",
               style = MaterialTheme.typography.labelMedium,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

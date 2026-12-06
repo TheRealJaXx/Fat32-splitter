@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -50,6 +51,9 @@ class ExampleRobolectricTest {
     val ps2List = composeTestRule.onNodeWithTag("ps2_options_list")
     ps2List.performScrollToNode(hasTestTag("ps2_root_mode_ps2smb"))
     composeTestRule.onNodeWithTag("ps2_root_mode_root").performClick()
+    ps2List.performScrollToNode(hasTestTag("ps2_game_splitter_card"))
+    composeTestRule.onNodeWithTag("ps2_pick_iso_button").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("ps2_split_game_button").assertIsDisplayed()
     ps2List.performScrollToNode(hasTestTag("ps2_folder_DVD"))
     composeTestRule.onNodeWithTag("ps2_folder_DVD").assertIsDisplayed()
     ps2List.performScrollToNode(hasTestTag("ps2_format_fat32_button"))
@@ -62,7 +66,9 @@ class ExampleRobolectricTest {
 
     composeTestRule.onNodeWithTag("nav_tab_format").performClick()
     composeTestRule.waitForIdle()
+    formatList.performScrollToNode(hasText("USB Drive Formatter"))
     composeTestRule.onNodeWithText("USB Drive Formatter").assertIsDisplayed()
+    formatList.performScrollToNode(hasTestTag("usb_empty_state"))
     composeTestRule.onNodeWithTag("usb_empty_state").assertIsDisplayed()
 
     formatList.performScrollToNode(hasTestTag("partition_table_mbr"))

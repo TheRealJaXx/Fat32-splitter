@@ -54,6 +54,7 @@ object StreamSplitter {
     namingFormat: SplitNamingFormat,
     computeChecksum: Boolean,
     bufferSize: Int = DEFAULT_BUFFER_SIZE,
+    customPartName: ((partIndex: Int) -> String)? = null,
     openInput: suspend () -> InputStream,
     openPartOutput: suspend (partIndex: Int, partFileName: String) -> OutputStream,
     onProgress: suspend (StreamProgressEvent) -> Unit,
@@ -77,7 +78,7 @@ object StreamSplitter {
       while (!reachedEof) {
         coroutineContext.ensureActive()
 
-        val partName = SplitNaming.partFileName(sourceName, partIndex, namingFormat)
+        val partName = customPartName?.invoke(partIndex) ?: SplitNaming.partFileName(sourceName, partIndex, namingFormat)
         var bytesInCurrentPart = 0L
         var partStreamOpened = false
 

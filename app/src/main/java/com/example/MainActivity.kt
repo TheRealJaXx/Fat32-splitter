@@ -200,6 +200,11 @@ fun Ps3AssistApp(
       uri?.let(ps2ViewModel::onTargetDrivePicked)
     }
 
+  val ps2GameIsoLauncher =
+    rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+      uri?.let(ps2ViewModel::onPs2IsoPicked)
+    }
+
   val ps2CheckFilesLauncher =
     rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
       ps2ViewModel.checkPs2Files(uris)
@@ -419,6 +424,19 @@ fun Ps3AssistApp(
                     viewModel.selectTab(AppTab.FORMAT)
                   },
                   onSelectRootMode = ps2ViewModel::selectRootMode,
+                  onPickPs2Iso = { ps2GameIsoLauncher.launch(arrayOf("*/*")) },
+                  onClearPs2Iso = ps2ViewModel::clearSelectedIso,
+                  onGameTitleChange = ps2ViewModel::updateGameTitle,
+                  onGameIdChange = ps2ViewModel::updateGameId,
+                  onSelectMediaType = ps2ViewModel::selectMediaType,
+                  onSelectSplitMode = ps2ViewModel::setSplitAsUlCfg,
+                  onToggleVerifyChecksum = ps2ViewModel::toggleVerifyChecksums,
+                  onStartPs2Game = {
+                    requestNotificationsIfNeeded()
+                    ps2ViewModel.startPs2GameJob(uiState.settings.overwriteExisting)
+                  },
+                  onCancelPs2Game = ps2ViewModel::cancelPs2GameJob,
+                  onDismissPs2TransferState = ps2ViewModel::dismissPs2TransferState,
                   onToggleFolder = ps2ViewModel::toggleFolder,
                   onSelectDefaults = ps2ViewModel::selectDefaultFolders,
                   onSelectAll = ps2ViewModel::selectAllFolders,

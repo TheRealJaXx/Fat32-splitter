@@ -255,6 +255,16 @@ object SafFileHelper {
     return if (child != null && child.isDirectory) child.uri else null
   }
 
+  fun findChildFileUri(
+    resolver: ContentResolver,
+    treeUri: Uri,
+    parentDocUri: Uri,
+    fileName: String,
+  ): Uri? {
+    val child = findChildByName(resolver, treeUri, parentDocUri, fileName, ignoreCase = true)
+    return if (child != null && !child.isDirectory) child.uri else null
+  }
+
   fun listChildDirectoryNames(
     resolver: ContentResolver,
     treeUri: Uri,

@@ -16,6 +16,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.example.MainActivity
 import com.example.R
+import com.example.engine.Ps2SmbBuilder
+import com.example.engine.Ps2SmbFolder
 import com.example.engine.SafFileHelper
 import com.example.engine.SplitNaming
 import com.example.engine.StreamSplitter
@@ -25,6 +27,7 @@ import com.example.format.FormatJobState
 import com.example.format.UsbScsiBlockDevice
 import com.example.model.QueueItemStatus
 import com.example.model.SmallFileAction
+import com.example.model.SplitNamingFormat
 import com.example.model.TransferProgressState
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
@@ -98,6 +101,21 @@ class SplitTransferService : Service() {
           indeterminate = false,
         )
         launchFormatJob(config)
+      }
+      ACTION_START_PS2_GAME -> {
+        val config = TransferCoordinator.pendingPs2Job
+        if (config == null) {
+          stopSelf(startId)
+          return START_NOT_STICKY
+        }
+        TransferCoordinator.cancelRequested = false
+        startForegroundWithNotification(
+          title = if (config.splitAsUlCfg) "Splitting PS2 game (${config.gameId})" else "Copying PS2 ISO",
+          detail = "Preparing ${config.sourceName}...",
+          progressPercent = 0,
+          indeterminate = true,
+        )
+        launchPs2GameJob(config)
       }
     }
     return START_NOT_STICKY
@@ -521,6 +539,238 @@ class SplitTransferService : Service() {
       }
   }
 
+  private fun launchPs2GameJob(config: ActivePs2GameJobConfig) {
+    activeJob?.cancel()
+    activeJob =
+      serviceScope.launch {
+        val startMs = SystemClock.elapsedRealtime()
+        try {
+          val resolver = contentResolver
+          val baseDocUri =
+            Ps2SmbBuilder.resolveOrCreateBaseDocUri(resolver, config.outputTreeUri, config.rootMode)
+
+          if (config.splitAsUlCfg) {
+            val cleanTitle = Ps2SmbBuilder.sanitizeGameTitle(config.gameTitle)
+            val cleanId = Ps2SmbBuilder.sanitizeGameId(config.gameId)
+            val result =
+              StreamSplitter.splitStream(
+                sourceName = config.sourceName,
+                sourceSizeBytes = config.sourceSizeBytes,
+                chunkSizeBytes = Ps2SmbBuilder.PS2_UL_CHUNK_BYTES,
+                namingFormat = SplitNamingFormat.ZERO_BASED_000,
+                computeChecksum = config.verifyChecksums,
+                customPartName = { partIndex ->
+                  Ps2SmbBuilder.ulPartFileName(cleanTitle, cleanId, partIndex)
+                },
+                openInput = {
+                  resolver.openInputStream(config.sourceUri)
+                    ?: throw IOException("Cannot read ${config.sourceName}")
+                },
+                openPartOutput = { _, partFileName ->
+                  val outUri =
+                    SafFileHelper.createOrReplaceDocument(
+                      resolver = resolver,
+                      treeUri = config.outputTreeUri,
+                      parentDocUri = baseDocUri,
+                      fileName = partFileName,
+                      isSplitPart = true,
+                      overwriteExisting = config.overwriteExisting,
+                    )
+                  resolver.openOutputStream(outUri, "w")
+                    ?: resolver.openOutputStream(outUri)
+                    ?: throw IOException("Cannot write $partFileName")
+                },
+                onProgress = { event ->
+                  val elapsed = (SystemClock.elapsedRealtime() - startMs).coerceAtLeast(1L)
+                  val speed = (event.bytesTransferredInFile * 1000L) / elapsed
+                  val pct =
+                    if (config.sourceSizeBytes > 0L) {
+                      ((event.bytesTransferredInFile * 100L) / config.sourceSizeBytes).toInt().coerceIn(0, 100)
+                    } else {
+                      0
+                    }
+                  TransferCoordinator.setPs2Progress(
+                    TransferProgressState.Running(
+                      isJoinMode = false,
+                      currentFileName = cleanTitle,
+                      currentPartLabel =
+                        "Part ${event.currentPartIndex + 1}/${event.totalParts}: ${event.currentPartName}",
+                      fileIndex = 1,
+                      totalFiles = 1,
+                      bytesProcessed = event.bytesTransferredInFile,
+                      totalBytes = config.sourceSizeBytes,
+                      speedBytesPerSec = speed,
+                      elapsedMillis = elapsed,
+                    )
+                  )
+                  updateProgressNotification(
+                    title = "Splitting $cleanTitle ($cleanId)",
+                    detail = "Part ${event.currentPartIndex + 1}/${event.totalParts} • ${SplitNaming.formatSpeed(speed)}",
+                    progressPercent = pct,
+                  )
+                },
+              )
+
+            if (!result.byteExact || !result.checksumMatched) {
+              throw IOException("Verification failed for ${config.sourceName}")
+            }
+
+            // Read existing ul.cfg (if any) and upsert the 64-byte record
+            val existingCfgUri =
+              SafFileHelper.findChildFileUri(
+                resolver = resolver,
+                treeUri = config.outputTreeUri,
+                parentDocUri = baseDocUri,
+                fileName = Ps2SmbBuilder.UL_CFG_FILE_NAME,
+              )
+            val existingCfgBytes =
+              existingCfgUri?.let { uri ->
+                resolver.openInputStream(uri)?.use { it.readBytes() }
+              }
+            val newRecord =
+              Ps2SmbBuilder.buildUlCfgRecord(
+                gameTitle = cleanTitle,
+                gameId = cleanId,
+                partCount = result.parts.size,
+                mediaTypeByte = config.mediaTypeByte,
+              )
+            val mergedCfgBytes = Ps2SmbBuilder.upsertUlCfgBytes(existingCfgBytes, newRecord)
+            val outCfgUri =
+              SafFileHelper.createOrReplaceDocument(
+                resolver = resolver,
+                treeUri = config.outputTreeUri,
+                parentDocUri = baseDocUri,
+                fileName = Ps2SmbBuilder.UL_CFG_FILE_NAME,
+                isSplitPart = true,
+                overwriteExisting = true,
+              )
+            (resolver.openOutputStream(outCfgUri, "w")
+              ?: resolver.openOutputStream(outCfgUri)
+              ?: throw IOException("Cannot write ${Ps2SmbBuilder.UL_CFG_FILE_NAME}")).use { out ->
+              out.write(mergedCfgBytes)
+              out.flush()
+            }
+
+            val totalElapsed = (SystemClock.elapsedRealtime() - startMs).coerceAtLeast(1L)
+            TransferCoordinator.setPs2Progress(
+              TransferProgressState.Completed(
+                isJoinMode = false,
+                filesProcessed = 1,
+                filesSkipped = 0,
+                partsCreated = result.parts.size,
+                totalBytesProcessed = result.totalBytesWritten,
+                elapsedMillis = totalElapsed,
+                verifiedChecksums = config.verifyChecksums,
+              )
+            )
+            postCompletionNotification(
+              title = "PS2 game split complete",
+              detail = "$cleanTitle ($cleanId) • ${result.parts.size} x 1 GiB part(s) + ul.cfg",
+            )
+          } else {
+            if (config.sourceSizeBytes > Ps2SmbBuilder.FAT32_MAX_FILE_BYTES) {
+              throw IOException("ISO exceeds FAT32 4 GiB - 1 B ceiling. Enable OPL ul.cfg split mode.")
+            }
+            val targetFolder =
+              if (config.mediaTypeByte == Ps2SmbBuilder.PS2_MEDIA_CD) Ps2SmbFolder.CD else Ps2SmbFolder.DVD
+            val folderDocUri =
+              SafFileHelper.ensureSingleDirectory(
+                resolver = resolver,
+                treeUri = config.outputTreeUri,
+                parentDocUri = baseDocUri,
+                folderName = targetFolder.folderName,
+              )
+
+            val copied =
+              StreamSplitter.copyStream(
+                fileName = config.sourceName,
+                expectedBytes = config.sourceSizeBytes,
+                openInput = {
+                  resolver.openInputStream(config.sourceUri)
+                    ?: throw IOException("Cannot read ${config.sourceName}")
+                },
+                openOutput = {
+                  val outUri =
+                    SafFileHelper.createOrReplaceDocument(
+                      resolver = resolver,
+                      treeUri = config.outputTreeUri,
+                      parentDocUri = folderDocUri,
+                      fileName = config.sourceName,
+                      isSplitPart = false,
+                      overwriteExisting = config.overwriteExisting,
+                    )
+                  resolver.openOutputStream(outUri, "w")
+                    ?: resolver.openOutputStream(outUri)
+                    ?: throw IOException("Cannot write ${config.sourceName}")
+                },
+                onProgress = { bytesCopied ->
+                  val elapsed = (SystemClock.elapsedRealtime() - startMs).coerceAtLeast(1L)
+                  val speed = (bytesCopied * 1000L) / elapsed
+                  val pct =
+                    if (config.sourceSizeBytes > 0L) {
+                      ((bytesCopied * 100L) / config.sourceSizeBytes).toInt().coerceIn(0, 100)
+                    } else {
+                      0
+                    }
+                  TransferCoordinator.setPs2Progress(
+                    TransferProgressState.Running(
+                      isJoinMode = false,
+                      currentFileName = config.sourceName,
+                      currentPartLabel = "Copying intact to ${targetFolder.folderName}/",
+                      fileIndex = 1,
+                      totalFiles = 1,
+                      bytesProcessed = bytesCopied,
+                      totalBytes = config.sourceSizeBytes,
+                      speedBytesPerSec = speed,
+                      elapsedMillis = elapsed,
+                    )
+                  )
+                  updateProgressNotification(
+                    title = "Copying ${config.sourceName}",
+                    detail = "${targetFolder.folderName}/ • ${SplitNaming.formatSpeed(speed)}",
+                    progressPercent = pct,
+                  )
+                },
+              )
+
+            val totalElapsed = (SystemClock.elapsedRealtime() - startMs).coerceAtLeast(1L)
+            TransferCoordinator.setPs2Progress(
+              TransferProgressState.Completed(
+                isJoinMode = false,
+                filesProcessed = 1,
+                filesSkipped = 0,
+                partsCreated = 1,
+                totalBytesProcessed = copied,
+                elapsedMillis = totalElapsed,
+                verifiedChecksums = false,
+              )
+            )
+            postCompletionNotification(
+              title = "PS2 ISO copied",
+              detail = "${config.sourceName} saved to ${targetFolder.folderName}/",
+            )
+          }
+        } catch (_: CancellationException) {
+          TransferCoordinator.setPs2Progress(
+            TransferProgressState.Cancelled(
+              isJoinMode = false,
+              filesCompletedBeforeCancel = 0,
+            )
+          )
+        } catch (t: Throwable) {
+          TransferCoordinator.setPs2Progress(
+            TransferProgressState.Failed(
+              isJoinMode = false,
+              message = t.message ?: "Unexpected error while preparing PS2 game",
+            )
+          )
+        } finally {
+          TransferCoordinator.pendingPs2Job = null
+          stopForegroundAndSelf()
+        }
+      }
+  }
+
   private fun startForegroundWithNotification(
     title: String,
     detail: String,
@@ -630,6 +880,7 @@ class SplitTransferService : Service() {
     const val ACTION_START_SPLIT = "com.example.action.START_SPLIT"
     const val ACTION_START_JOIN = "com.example.action.START_JOIN"
     const val ACTION_START_FORMAT = "com.example.action.START_FORMAT"
+    const val ACTION_START_PS2_GAME = "com.example.action.START_PS2_GAME"
     const val ACTION_CANCEL = "com.example.action.CANCEL_TRANSFER"
 
     fun startSplit(context: Context, config: ActiveSplitJobConfig) {
@@ -655,6 +906,16 @@ class SplitTransferService : Service() {
     fun startFormat(context: Context, config: ActiveFormatJobConfig) {
       DriveFormatCoordinator.pendingFormatJob = config
       val intent = Intent(context, SplitTransferService::class.java).apply { action = ACTION_START_FORMAT }
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        context.startForegroundService(intent)
+      } else {
+        context.startService(intent)
+      }
+    }
+
+    fun startPs2Game(context: Context, config: ActivePs2GameJobConfig) {
+      TransferCoordinator.pendingPs2Job = config
+      val intent = Intent(context, SplitTransferService::class.java).apply { action = ACTION_START_PS2_GAME }
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
         context.startForegroundService(intent)
       } else {
