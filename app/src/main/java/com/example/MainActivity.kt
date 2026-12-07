@@ -388,6 +388,7 @@ fun Ps3AssistApp(
                   onSelectChunkPreset = viewModel::selectChunkPreset,
                   onSelectNamingFormat = viewModel::selectNamingFormat,
                   onSelectSmallFileAction = viewModel::selectSmallFileAction,
+                  onTogglePs3IsoConvention = viewModel::toggleUsePs3IsoConvention,
                   onToggleVerifyChecksum = viewModel::toggleVerifyChecksums,
                   onRemoveItem = viewModel::removeSplitItem,
                   onClearQueue = viewModel::clearSplitQueue,
@@ -424,6 +425,8 @@ fun Ps3AssistApp(
                     viewModel.selectTab(AppTab.FORMAT)
                   },
                   onSelectRootMode = ps2ViewModel::selectRootMode,
+                  onRefreshDriveLibrary = ps2ViewModel::refreshDriveLibrary,
+                  onDeleteUlGame = ps2ViewModel::deleteUlGame,
                   onPickPs2Iso = { ps2GameIsoLauncher.launch(arrayOf("*/*")) },
                   onClearPs2Iso = ps2ViewModel::clearSelectedIso,
                   onGameTitleChange = ps2ViewModel::updateGameTitle,

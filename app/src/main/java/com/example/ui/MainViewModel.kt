@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.SettingsRepository
+import com.example.engine.Ps3IsoHelper
 import com.example.engine.SafFileHelper
 import com.example.engine.ScannedDocument
 import com.example.engine.SplitNaming
@@ -124,7 +125,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
           SafFileHelper.takePersistablePermission(app, uri, writeAccess = false)
           val item = SafFileHelper.querySingleDocument(app, uri)
           if (item != null && existingIds.add(item.id)) {
-            current.add(item)
+            val ps3Id = Ps3IsoHelper.detectPs3TitleId(app, uri, item.displayName)
+            current.add(item.copy(detectedPs3TitleId = ps3Id))
             added++
           }
         }
@@ -152,12 +154,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val scanned = SafFileHelper.scanTreeDocuments(app, treeUri, recursive = true)
         val items =
           scanned.map { doc ->
+            val ps3Id = Ps3IsoHelper.detectPs3TitleId(app, doc.uri, doc.displayName)
             SplitQueueItem(
               id = doc.uri.toString(),
               uri = doc.uri,
               displayName = doc.displayName,
               relativePath = doc.relativePath,
               sizeBytes = doc.sizeBytes,
+              detectedPs3TitleId = ps3Id,
             )
           }
         TransferCoordinator.setSplitQueue(items)
@@ -301,9 +305,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         ActiveSplitJobConfig(
           items = queue,
           outputTreeUri = Uri.parse(outUriStr),
+          outputTreeDisplayName = state.settings.outputTreeDisplayName,
           chunkSizeBytes = state.settings.effectiveChunkSizeBytes,
           namingFormat = state.settings.namingFormat,
           smallFileAction = state.settings.smallFileAction,
+          usePs3IsoConvention = state.settings.usePs3IsoConvention,
           verifyChecksums = state.settings.verifyChecksums,
           overwriteExisting = state.settings.overwriteExisting,
         ),
@@ -386,5 +392,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
   fun selectThemeMode(mode: ThemeMode) {
     viewModelScope.launch { settingsRepo.updateThemeMode(mode) }
+  }
+
+  fun toggleUsePs3IsoConvention(enabled: Boolean) {
+    viewModelScope.launch { settingsRepo.updateUsePs3IsoConvention(enabled) }
   }
 }

@@ -119,7 +119,7 @@ enum class SmallFileAction(val id: String, val label: String, val description: S
 
   companion object {
     fun fromId(id: String?): SmallFileAction =
-      entries.firstOrNull { it.id == id } ?: SKIP
+      entries.firstOrNull { it.id == id } ?: COPY
   }
 }
 
@@ -138,6 +138,7 @@ data class SplitQueueItem(
   val displayName: String,
   val relativePath: String,
   val sizeBytes: Long,
+  val detectedPs3TitleId: String? = null,
   val status: QueueItemStatus = QueueItemStatus.PENDING,
   val bytesProcessed: Long = 0L,
   val currentPartIndex: Int = 0,
@@ -214,7 +215,8 @@ data class UserSettings(
   val chunkPreset: ChunkSizePreset = ChunkSizePreset.PS3_SAFE_4095_MIB,
   val customSizeMib: Long = 100L,
   val namingFormat: SplitNamingFormat = SplitNamingFormat.PS3_666,
-  val smallFileAction: SmallFileAction = SmallFileAction.SKIP,
+  val smallFileAction: SmallFileAction = SmallFileAction.COPY,
+  val usePs3IsoConvention: Boolean = true,
   val verifyChecksums: Boolean = true,
   val overwriteExisting: Boolean = true,
   val outputTreeUri: String? = null,

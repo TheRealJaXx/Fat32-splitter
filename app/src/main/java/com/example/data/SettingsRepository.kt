@@ -30,6 +30,7 @@ class SettingsRepository(private val context: Context) {
     val OUTPUT_TREE_URI = stringPreferencesKey("output_tree_uri")
     val OUTPUT_TREE_NAME = stringPreferencesKey("output_tree_name")
     val THEME_MODE = stringPreferencesKey("theme_mode")
+    val PS3_ISO_CONVENTION = booleanPreferencesKey("ps3_iso_convention")
   }
 
   val settingsFlow: Flow<UserSettings> =
@@ -39,6 +40,7 @@ class SettingsRepository(private val context: Context) {
         customSizeMib = (prefs[Keys.CUSTOM_MIB] ?: 100L).coerceIn(1L, 4095L),
         namingFormat = SplitNamingFormat.fromId(prefs[Keys.NAMING_FORMAT]),
         smallFileAction = SmallFileAction.fromId(prefs[Keys.SMALL_FILE_ACTION]),
+        usePs3IsoConvention = prefs[Keys.PS3_ISO_CONVENTION] ?: true,
         verifyChecksums = prefs[Keys.VERIFY_CHECKSUMS] ?: true,
         overwriteExisting = prefs[Keys.OVERWRITE_EXISTING] ?: true,
         outputTreeUri = prefs[Keys.OUTPUT_TREE_URI],
@@ -90,5 +92,9 @@ class SettingsRepository(private val context: Context) {
 
   suspend fun updateThemeMode(mode: ThemeMode) {
     context.settingsDataStore.edit { it[Keys.THEME_MODE] = mode.name }
+  }
+
+  suspend fun updateUsePs3IsoConvention(enabled: Boolean) {
+    context.settingsDataStore.edit { it[Keys.PS3_ISO_CONVENTION] = enabled }
   }
 }

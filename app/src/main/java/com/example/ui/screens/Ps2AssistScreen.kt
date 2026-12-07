@@ -21,9 +21,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CreateNewFolder
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.FilePresent
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Usb
 import androidx.compose.material3.Button
@@ -48,9 +50,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.engine.Ps2BuildSummary
+import com.example.engine.Ps2DriveLibrary
 import com.example.engine.Ps2RootMode
+import com.example.engine.Ps2SmbBuilder
 import com.example.engine.Ps2SmbFolder
 import com.example.engine.SplitNaming
+import com.example.engine.UlCfgEntry
 import com.example.ui.Ps2UiState
 
 @Composable
@@ -59,6 +64,8 @@ fun Ps2AssistScreen(
   onPickFat32Drive: () -> Unit,
   onOpenFat32Formatter: () -> Unit,
   onSelectRootMode: (Ps2RootMode) -> Unit,
+  onRefreshDriveLibrary: () -> Unit,
+  onDeleteUlGame: (UlCfgEntry) -> Unit,
   onPickPs2Iso: () -> Unit,
   onClearPs2Iso: () -> Unit,
   onGameTitleChange: (String) -> Unit,
@@ -302,6 +309,17 @@ fun Ps2AssistScreen(
             onCancelPs2Game = onCancelPs2Game,
             onDismissTransferState = onDismissPs2TransferState,
           )
+        }
+
+        uiState.driveLibrary?.let { library ->
+          item(key = "ps2_drive_library") {
+            Ps2DriveLibraryCard(
+              library = library,
+              isBusy = isBusy,
+              onRefresh = onRefreshDriveLibrary,
+              onDeleteUlGame = onDeleteUlGame,
+            )
+          }
         }
 
         item(key = "ps2_folders_header") {
@@ -596,6 +614,106 @@ private fun Ps2BuildResultCard(
       }
       IconButton(onClick = onDismiss, modifier = Modifier.minimumInteractiveComponentSize()) {
         Icon(imageVector = Icons.Rounded.Close, contentDescription = "Dismiss")
+      }
+    }
+  }
+}
+
+@Composable
+private fun Ps2DriveLibraryCard(
+  library: Ps2DriveLibrary,
+  isBusy: Boolean,
+  onRefresh: () -> Unit,
+  onDeleteUlGame: (UlCfgEntry) -> Unit,
+) {
+  Card(
+    modifier = Modifier.fillMaxWidth().testTag("ps2_drive_library_card"),
+    shape = MaterialTheme.shapes.medium,
+    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+  ) {
+    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Column(modifier = Modifier.weight(1f)) {
+          Text(
+            text = "DRIVE GAMES (AUTO-SYNCED ul.cfg)",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+          Text(
+            text =
+              "${library.ulEntries.size} split (ul.cfg) • ${library.dvdIsos.size} DVD ISO • ${library.cdIsos.size} CD ISO",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.primary,
+          )
+        }
+        IconButton(
+          onClick = onRefresh,
+          enabled = !isBusy,
+          modifier = Modifier.minimumInteractiveComponentSize().testTag("ps2_sync_library_button"),
+        ) {
+          Icon(imageVector = Icons.Rounded.Refresh, contentDescription = "Sync ul.cfg with drive")
+        }
+      }
+
+      if (library.ulEntries.isEmpty() && library.dvdIsos.isEmpty() && library.cdIsos.isEmpty()) {
+        Text(
+          text = "No PS2 games detected at this target yet.",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      } else {
+        library.ulEntries.forEach { entry ->
+          Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.small,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+          ) {
+            Row(
+              modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Column(modifier = Modifier.weight(1f)) {
+                Text(
+                  text = entry.gameTitle,
+                  style = MaterialTheme.typography.labelLarge,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                  text =
+                    "${entry.gameId} • ${if (entry.mediaTypeByte == Ps2SmbBuilder.PS2_MEDIA_CD) "CD" else "DVD"} • ${entry.partCount} part(s) in ul.cfg",
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+              }
+              IconButton(
+                onClick = { onDeleteUlGame(entry) },
+                enabled = !isBusy,
+                modifier = Modifier.minimumInteractiveComponentSize(),
+              ) {
+                Icon(
+                  imageVector = Icons.Rounded.DeleteOutline,
+                  contentDescription = "Remove ${entry.gameTitle} and update ul.cfg",
+                  tint = MaterialTheme.colorScheme.error,
+                )
+              }
+            }
+          }
+        }
+        if (library.dvdIsos.isNotEmpty() || library.cdIsos.isNotEmpty()) {
+          val directCount = library.dvdIsos.size + library.cdIsos.size
+          val previewNames = (library.dvdIsos.map { "DVD/$it" } + library.cdIsos.map { "CD/$it" }).take(3)
+          Text(
+            text = "Direct ISOs ($directCount): ${previewNames.joinToString(", ")}${if (directCount > 3) "…" else ""}",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
       }
     }
   }

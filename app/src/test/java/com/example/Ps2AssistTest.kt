@@ -81,4 +81,56 @@ class Ps2AssistTest {
     assertEquals(9.toByte(), replaced[0x2F])
     assertEquals("God of War 2", String(replaced, 0, 12, Charsets.US_ASCII))
   }
+
+  @Test
+  fun oplIsoFileNameFormatsStandardAndSanitizesIllegalChars() {
+    assertEquals(
+      "SCUS_974.81.God of War II.iso",
+      Ps2SmbBuilder.oplIsoFileName("scus-97481", "God of War II"),
+    )
+    assertEquals(
+      "SLUS_203.12.GTA San Andreas.iso",
+      Ps2SmbBuilder.oplIsoFileName("SLUS_203.12", "SLUS_203.12.GTA: San Andreas?"),
+    )
+    assertEquals(
+      "SCUS_971.13.ICO.iso",
+      Ps2SmbBuilder.oplIsoFileName("SCUS_971.13", "ICO...", "ISO"),
+    )
+  }
+
+  @Test
+  fun reconcileUlCfgPreservesExistingGamesPrunesDeletedAndFixesPartCounts() {
+    val gow2 = Ps2SmbBuilder.buildUlCfgRecord("God of War II", "SCUS_974.81", partCount = 2, mediaTypeByte = Ps2SmbBuilder.PS2_MEDIA_DVD)
+    val gt4 = Ps2SmbBuilder.buildUlCfgRecord("Gran Turismo 4", "SCUS_973.28", partCount = 2, mediaTypeByte = Ps2SmbBuilder.PS2_MEDIA_DVD)
+    val deletedGame = Ps2SmbBuilder.buildUlCfgRecord("Removed Game", "SLUS_200.01", partCount = 1, mediaTypeByte = Ps2SmbBuilder.PS2_MEDIA_CD)
+    val initialCfg = gow2 + gt4 + deletedGame
+
+    val parsed = Ps2SmbBuilder.parseUlCfgBytes(initialCfg)
+    assertEquals(3, parsed.size)
+
+    // Disk now has GoW2 (3 parts instead of 2!), GT4 (2 parts), and NO files for Removed Game
+    val diskFiles =
+      listOf(
+        "ul.cfg",
+        Ps2SmbBuilder.ulPartFileName("God of War II", "SCUS_974.81", 0),
+        Ps2SmbBuilder.ulPartFileName("God of War II", "SCUS_974.81", 1),
+        Ps2SmbBuilder.ulPartFileName("God of War II", "SCUS_974.81", 2),
+        Ps2SmbBuilder.ulPartFileName("Gran Turismo 4", "SCUS_973.28", 0),
+        Ps2SmbBuilder.ulPartFileName("Gran Turismo 4", "SCUS_973.28", 1),
+      )
+
+    val sync = Ps2SmbBuilder.reconcileUlCfgEntries(parsed, diskFiles)
+    assertTrue(sync.updatedUlCfg)
+    assertEquals(1, sync.removedStaleCount)
+    assertEquals(1, sync.updatedPartCountCount)
+    assertEquals(2, sync.entries.size)
+    assertEquals("God of War II", sync.entries[0].gameTitle)
+    assertEquals(3, sync.entries[0].partCount)
+    assertEquals("Gran Turismo 4", sync.entries[1].gameTitle)
+    assertEquals(2, sync.entries[1].partCount)
+
+    val reencoded = Ps2SmbBuilder.encodeUlCfgEntries(sync.entries)
+    assertEquals(128, reencoded.size)
+    assertEquals(3.toByte(), reencoded[0x2F])
+  }
 }

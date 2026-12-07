@@ -290,13 +290,13 @@ fun Ps2GameSplitterCard(
           }
         }
 
-        if (uiState.effectiveSplitAsUlCfg) {
-          Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.small,
-            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f),
-          ) {
-            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Surface(
+          modifier = Modifier.fillMaxWidth().testTag("ps2_output_preview"),
+          shape = MaterialTheme.shapes.small,
+          color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f),
+        ) {
+          Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (uiState.effectiveSplitAsUlCfg) {
               Text(
                 text =
                   if (uiState.expectedUlPartCount > 1) {
@@ -314,9 +314,22 @@ fun Ps2GameSplitterCard(
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
               }
+            } else {
+              Text(
+                text = "Output: ${uiState.previewDirectIsoPath}",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+              )
+              Text(
+                text = "Standard OPL naming (<GAME_ID>.<Title>.iso) for FAT32 drives (under 4 GiB limit).",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
             }
           }
+        }
 
+        if (uiState.effectiveSplitAsUlCfg) {
           Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -398,7 +411,7 @@ fun Ps2GameSplitterCard(
                   if (uiState.effectiveSplitAsUlCfg) {
                     "Saved ${progress.partsCreated} ul.* part(s) + ul.cfg (${SplitNaming.formatBytesHuman(progress.totalBytesProcessed)})"
                   } else {
-                    "Copied ISO intact (${SplitNaming.formatBytesHuman(progress.totalBytesProcessed)})"
+                    "Saved ${uiState.previewDirectIsoPath} (${SplitNaming.formatBytesHuman(progress.totalBytesProcessed)})"
                   },
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.weight(1f),
@@ -468,7 +481,7 @@ fun Ps2GameSplitterCard(
               uiState.targetTreeUri == null -> "Choose FAT32 Drive First"
               uiState.selectedIsoUri == null -> "Pick a PS2 ISO Above"
               uiState.effectiveSplitAsUlCfg -> "Split PS2 Game to ul.cfg (${uiState.expectedUlPartCount} Part${if (uiState.expectedUlPartCount == 1) "" else "s"})"
-              else -> "Copy PS2 ISO to ${if (uiState.mediaTypeByte == Ps2SmbBuilder.PS2_MEDIA_CD) "CD/" else "DVD/"}"
+              else -> "Copy to ${uiState.previewDirectIsoPath}"
             },
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,

@@ -18,6 +18,7 @@ import com.example.MainActivity
 import com.example.R
 import com.example.engine.Ps2SmbBuilder
 import com.example.engine.Ps2SmbFolder
+import com.example.engine.Ps3IsoHelper
 import com.example.engine.SafFileHelper
 import com.example.engine.SplitNaming
 import com.example.engine.StreamSplitter
@@ -166,13 +167,22 @@ class SplitTransferService : Service() {
               )
             }
 
+            val targetRelPath =
+              Ps3IsoHelper.resolveOutputRelativePath(
+                displayName = item.displayName,
+                relativePath = item.relativePath,
+                detectedTitleId = item.detectedPs3TitleId,
+                usePs3IsoConvention = config.usePs3IsoConvention,
+                destinationFolderName = config.outputTreeDisplayName,
+              )
+            val outputFileName = targetRelPath.substringAfterLast('/')
             val targetParentUri =
-              SafFileHelper.ensureSubdirectories(resolver, config.outputTreeUri, item.relativePath)
+              SafFileHelper.ensureSubdirectories(resolver, config.outputTreeUri, targetRelPath)
 
             if (shouldSplit) {
               val result =
                 StreamSplitter.splitStream(
-                  sourceName = item.displayName,
+                  sourceName = outputFileName,
                   sourceSizeBytes = item.sizeBytes,
                   chunkSizeBytes = config.chunkSizeBytes,
                   namingFormat = config.namingFormat,
@@ -215,7 +225,7 @@ class SplitTransferService : Service() {
                     TransferCoordinator.setProgress(
                       TransferProgressState.Running(
                         isJoinMode = false,
-                        currentFileName = item.displayName,
+                        currentFileName = outputFileName,
                         currentPartLabel =
                           "Part ${event.currentPartIndex + 1}/${event.totalParts}: ${event.currentPartName}",
                         fileIndex = index + 1,
@@ -227,7 +237,7 @@ class SplitTransferService : Service() {
                       )
                     )
                     updateProgressNotification(
-                      title = "Splitting ${item.displayName}",
+                      title = "Splitting $outputFileName",
                       detail =
                         "Part ${event.currentPartIndex + 1}/${event.totalParts} • ${SplitNaming.formatSpeed(speed)}",
                       progressPercent = pct,
@@ -251,10 +261,10 @@ class SplitTransferService : Service() {
                 )
               }
             } else {
-              // Mirror smaller file intact
+              // Copy FAT32-safe file intact using PS3 naming convention when enabled
               val copied =
                 StreamSplitter.copyStream(
-                  fileName = item.displayName,
+                  fileName = outputFileName,
                   expectedBytes = item.sizeBytes,
                   openInput = {
                     resolver.openInputStream(item.uri)
@@ -266,13 +276,13 @@ class SplitTransferService : Service() {
                         resolver = resolver,
                         treeUri = config.outputTreeUri,
                         parentDocUri = targetParentUri,
-                        fileName = item.displayName,
+                        fileName = outputFileName,
                         isSplitPart = false,
                         overwriteExisting = config.overwriteExisting,
                       )
                     resolver.openOutputStream(outUri, "w")
                       ?: resolver.openOutputStream(outUri)
-                      ?: throw IOException("Cannot write ${item.displayName}")
+                      ?: throw IOException("Cannot write $outputFileName")
                   },
                   onProgress = { copiedInFile ->
                     val currentOverall = bytesDoneOverall + copiedInFile
@@ -284,8 +294,8 @@ class SplitTransferService : Service() {
                     TransferCoordinator.setProgress(
                       TransferProgressState.Running(
                         isJoinMode = false,
-                        currentFileName = item.displayName,
-                        currentPartLabel = "Mirroring FAT32-safe file",
+                        currentFileName = outputFileName,
+                        currentPartLabel = "Copying $targetRelPath",
                         fileIndex = index + 1,
                         totalFiles = config.items.size,
                         bytesProcessed = currentOverall,
@@ -615,7 +625,7 @@ class SplitTransferService : Service() {
               throw IOException("Verification failed for ${config.sourceName}")
             }
 
-            // Read existing ul.cfg (if any) and upsert the 64-byte record
+            // Read existing ul.cfg (if any), reconcile with all ul.* files on drive, then upsert this game
             val existingCfgUri =
               SafFileHelper.findChildFileUri(
                 resolver = resolver,
@@ -627,6 +637,13 @@ class SplitTransferService : Service() {
               existingCfgUri?.let { uri ->
                 resolver.openInputStream(uri)?.use { it.readBytes() }
               }
+            val diskFileNames = SafFileHelper.listChildFiles(resolver, config.outputTreeUri, baseDocUri).map { it.second }
+            val reconciled =
+              Ps2SmbBuilder.reconcileUlCfgEntries(
+                existingEntries = Ps2SmbBuilder.parseUlCfgBytes(existingCfgBytes),
+                diskFileNames = diskFileNames,
+              )
+            val reconciledBytes = Ps2SmbBuilder.encodeUlCfgEntries(reconciled.entries)
             val newRecord =
               Ps2SmbBuilder.buildUlCfgRecord(
                 gameTitle = cleanTitle,
@@ -634,7 +651,7 @@ class SplitTransferService : Service() {
                 partCount = result.parts.size,
                 mediaTypeByte = config.mediaTypeByte,
               )
-            val mergedCfgBytes = Ps2SmbBuilder.upsertUlCfgBytes(existingCfgBytes, newRecord)
+            val mergedCfgBytes = Ps2SmbBuilder.upsertUlCfgBytes(reconciledBytes, newRecord)
             val outCfgUri =
               SafFileHelper.createOrReplaceDocument(
                 resolver = resolver,
@@ -643,6 +660,7 @@ class SplitTransferService : Service() {
                 fileName = Ps2SmbBuilder.UL_CFG_FILE_NAME,
                 isSplitPart = true,
                 overwriteExisting = true,
+                ignoreCase = true,
               )
             (resolver.openOutputStream(outCfgUri, "w")
               ?: resolver.openOutputStream(outCfgUri)
@@ -680,10 +698,12 @@ class SplitTransferService : Service() {
                 parentDocUri = baseDocUri,
                 folderName = targetFolder.folderName,
               )
+            val sourceExt = config.sourceName.substringAfterLast('.', "iso")
+            val oplIsoName = Ps2SmbBuilder.oplIsoFileName(config.gameId, config.gameTitle, sourceExt)
 
             val copied =
               StreamSplitter.copyStream(
-                fileName = config.sourceName,
+                fileName = oplIsoName,
                 expectedBytes = config.sourceSizeBytes,
                 openInput = {
                   resolver.openInputStream(config.sourceUri)
@@ -695,13 +715,13 @@ class SplitTransferService : Service() {
                       resolver = resolver,
                       treeUri = config.outputTreeUri,
                       parentDocUri = folderDocUri,
-                      fileName = config.sourceName,
+                      fileName = oplIsoName,
                       isSplitPart = false,
                       overwriteExisting = config.overwriteExisting,
                     )
                   resolver.openOutputStream(outUri, "w")
                     ?: resolver.openOutputStream(outUri)
-                    ?: throw IOException("Cannot write ${config.sourceName}")
+                    ?: throw IOException("Cannot write $oplIsoName")
                 },
                 onProgress = { bytesCopied ->
                   val elapsed = (SystemClock.elapsedRealtime() - startMs).coerceAtLeast(1L)
@@ -715,8 +735,8 @@ class SplitTransferService : Service() {
                   TransferCoordinator.setPs2Progress(
                     TransferProgressState.Running(
                       isJoinMode = false,
-                      currentFileName = config.sourceName,
-                      currentPartLabel = "Copying intact to ${targetFolder.folderName}/",
+                      currentFileName = oplIsoName,
+                      currentPartLabel = "Copying to ${targetFolder.folderName}/$oplIsoName",
                       fileIndex = 1,
                       totalFiles = 1,
                       bytesProcessed = bytesCopied,
@@ -726,7 +746,7 @@ class SplitTransferService : Service() {
                     )
                   )
                   updateProgressNotification(
-                    title = "Copying ${config.sourceName}",
+                    title = "Copying $oplIsoName",
                     detail = "${targetFolder.folderName}/ • ${SplitNaming.formatSpeed(speed)}",
                     progressPercent = pct,
                   )
@@ -747,7 +767,7 @@ class SplitTransferService : Service() {
             )
             postCompletionNotification(
               title = "PS2 ISO copied",
-              detail = "${config.sourceName} saved to ${targetFolder.folderName}/",
+              detail = "$oplIsoName saved to ${targetFolder.folderName}/",
             )
           }
         } catch (_: CancellationException) {

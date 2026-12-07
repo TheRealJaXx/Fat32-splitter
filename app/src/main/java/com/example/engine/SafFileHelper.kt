@@ -292,6 +292,36 @@ object SafFileHelper {
     return dirs
   }
 
+  fun listChildFiles(
+    resolver: ContentResolver,
+    treeUri: Uri,
+    parentDocUri: Uri,
+  ): List<Pair<Uri, String>> {
+    val parentDocId = DocumentsContract.getDocumentId(parentDocUri)
+    val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId)
+    val projection =
+      arrayOf(
+        DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+        DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+        DocumentsContract.Document.COLUMN_MIME_TYPE,
+      )
+    val files = mutableListOf<Pair<Uri, String>>()
+    resolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
+      val idCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+      val nameCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+      val mimeCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
+      while (cursor.moveToNext()) {
+        val mime = if (mimeCol >= 0) cursor.getString(mimeCol) else null
+        val name = if (nameCol >= 0) cursor.getString(nameCol) else null
+        val docId = if (idCol >= 0) cursor.getString(idCol) else null
+        if (mime != DocumentsContract.Document.MIME_TYPE_DIR && !name.isNullOrBlank() && docId != null) {
+          files.add(DocumentsContract.buildDocumentUriUsingTree(treeUri, docId) to name)
+        }
+      }
+    }
+    return files
+  }
+
   fun createOrReplaceDocument(
     resolver: ContentResolver,
     treeUri: Uri,
@@ -299,8 +329,9 @@ object SafFileHelper {
     fileName: String,
     isSplitPart: Boolean,
     overwriteExisting: Boolean,
+    ignoreCase: Boolean = false,
   ): Uri {
-    val existing = findChildByName(resolver, treeUri, parentDocUri, fileName)
+    val existing = findChildByName(resolver, treeUri, parentDocUri, fileName, ignoreCase = ignoreCase)
     if (existing != null && !existing.isDirectory) {
       if (overwriteExisting) {
         val deleted = runCatching { DocumentsContract.deleteDocument(resolver, existing.uri) }.getOrDefault(false)

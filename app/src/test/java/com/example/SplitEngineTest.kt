@@ -107,4 +107,46 @@ class SplitEngineTest {
     assertEquals(splitResult.outputCrc32Hex, joinResult.outputCrc32Hex)
     assertArrayEquals(payload, mergedOut.toByteArray())
   }
+
+  @Test
+  fun ps3IsoNamingAndRoutingFormatsStandardNames() {
+    assertEquals(
+      "Red Dead Redemption [BLUS30418].iso",
+      com.example.engine.Ps3IsoHelper.formatPs3IsoFileName("Red_Dead_Redemption:BLUS30418.iso", "BLUS30418"),
+    )
+    assertEquals(
+      "BLUS30443.iso",
+      com.example.engine.Ps3IsoHelper.formatPs3IsoFileName("BLUS30443.iso", "BLUS30443"),
+    )
+    assertEquals(
+      "PS3ISO/GTA IV [BLUS30127].iso",
+      com.example.engine.Ps3IsoHelper.resolveOutputRelativePath(
+        displayName = "GTA_IV.iso",
+        relativePath = "GTA_IV.iso",
+        detectedTitleId = "BLUS30127",
+        usePs3IsoConvention = true,
+        destinationFolderName = "PS3_USB",
+      ),
+    )
+    assertEquals(
+      "GTA IV [BLUS30127].iso",
+      com.example.engine.Ps3IsoHelper.resolveOutputRelativePath(
+        displayName = "GTA_IV.iso",
+        relativePath = "GTA_IV.iso",
+        detectedTitleId = "BLUS30127",
+        usePs3IsoConvention = true,
+        destinationFolderName = "PS3ISO",
+      ),
+    )
+    assertEquals(
+      "BLUS30127/PS3_GAME/USRDIR/EBOOT.BIN",
+      com.example.engine.Ps3IsoHelper.resolveOutputRelativePath(
+        displayName = "EBOOT.BIN",
+        relativePath = "BLUS30127/PS3_GAME/USRDIR/EBOOT.BIN",
+        detectedTitleId = null,
+        usePs3IsoConvention = true,
+        destinationFolderName = "GAMES",
+      ),
+    )
+  }
 }

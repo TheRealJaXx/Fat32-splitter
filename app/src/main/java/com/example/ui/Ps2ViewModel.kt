@@ -5,12 +5,14 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.engine.Ps2BuildSummary
+import com.example.engine.Ps2DriveLibrary
 import com.example.engine.Ps2FileClassification
 import com.example.engine.Ps2RootMode
 import com.example.engine.Ps2SmbBuilder
 import com.example.engine.Ps2SmbFolder
 import com.example.engine.SafFileHelper
 import com.example.engine.SplitNaming
+import com.example.engine.UlCfgEntry
 import com.example.model.TransferProgressState
 import com.example.service.ActivePs2GameJobConfig
 import com.example.service.SplitTransferService
@@ -48,6 +50,7 @@ data class Ps2UiState(
   val splitAsUlCfg: Boolean = true,
   val verifyChecksums: Boolean = true,
   val ps2TransferState: TransferProgressState = TransferProgressState.Idle,
+  val driveLibrary: Ps2DriveLibrary? = null,
 ) {
   val effectiveTargetLabel: String?
     get() =
@@ -75,6 +78,18 @@ data class Ps2UiState(
 
   val previewLastPartName: String
     get() = Ps2SmbBuilder.ulPartFileName(gameTitle.ifBlank { "PS2_Game" }, gameId, expectedUlPartCount - 1)
+
+  val previewDirectIsoPath: String
+    get() {
+      val folder = if (mediaTypeByte == Ps2SmbBuilder.PS2_MEDIA_CD) "CD" else "DVD"
+      val ext = selectedIsoName?.substringAfterLast('.', "iso")?.lowercase() ?: "iso"
+      val isoName = Ps2SmbBuilder.oplIsoFileName(gameId, gameTitle.ifBlank { "PS2_Game" }, ext)
+      return if (rootMode == Ps2RootMode.PS2SMB_SUBFOLDER) {
+        "${Ps2SmbBuilder.PS2SMB_DIR_NAME}/$folder/$isoName"
+      } else {
+        "$folder/$isoName"
+      }
+    }
 }
 
 class Ps2ViewModel(application: Application) : AndroidViewModel(application) {
@@ -123,12 +138,19 @@ class Ps2ViewModel(application: Application) : AndroidViewModel(application) {
       _uiState.update { it.copy(isInspecting = true) }
       try {
         val inspection = Ps2SmbBuilder.inspectTree(app, treeUri, mode)
+        val library = Ps2SmbBuilder.syncUlCfgWithDrive(app, treeUri, mode)
         _uiState.update {
           it.copy(
             targetDisplayName = inspection.treeDisplayName,
             hasPs2SmbDir = inspection.hasPs2SmbFolder,
             existingUpperFolderNames = inspection.existingUpperNames,
+            driveLibrary = library,
             isInspecting = false,
+          )
+        }
+        if (library.autoSyncedUlCfg) {
+          _events.tryEmit(
+            "Updated ul.cfg automatically (removed ${library.removedStaleCount}, fixed ${library.updatedPartCountCount})"
           )
         }
       } catch (t: Throwable) {
@@ -138,6 +160,30 @@ class Ps2ViewModel(application: Application) : AndroidViewModel(application) {
             targetDisplayName = SafFileHelper.resolveTreeDisplayName(app, treeUri),
             buildError = t.message ?: "Could not inspect selected drive",
           )
+        }
+      }
+    }
+  }
+
+  fun refreshDriveLibrary() {
+    val state = _uiState.value
+    val uri = state.targetTreeUri ?: return
+    inspectCurrentTree(uri, state.rootMode)
+  }
+
+  fun deleteUlGame(entry: UlCfgEntry) {
+    val state = _uiState.value
+    val treeUri = state.targetTreeUri ?: return
+    val app = getApplication<Application>()
+    viewModelScope.launch {
+      _uiState.update { it.copy(isInspecting = true) }
+      try {
+        val updated = Ps2SmbBuilder.deleteUlGameFromDrive(app, treeUri, state.rootMode, entry)
+        _uiState.update { it.copy(driveLibrary = updated, isInspecting = false) }
+        _events.tryEmit("Removed ${entry.gameTitle} and updated ul.cfg")
+      } catch (t: Throwable) {
+        _uiState.update {
+          it.copy(isInspecting = false, buildError = t.message ?: "Could not delete ${entry.gameTitle}")
         }
       }
     }

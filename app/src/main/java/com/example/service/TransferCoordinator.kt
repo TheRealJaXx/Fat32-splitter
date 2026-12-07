@@ -16,9 +16,11 @@ import kotlinx.coroutines.flow.update
 data class ActiveSplitJobConfig(
   val items: List<SplitQueueItem>,
   val outputTreeUri: Uri,
+  val outputTreeDisplayName: String? = null,
   val chunkSizeBytes: Long,
   val namingFormat: SplitNamingFormat,
   val smallFileAction: SmallFileAction,
+  val usePs3IsoConvention: Boolean = true,
   val verifyChecksums: Boolean,
   val overwriteExisting: Boolean,
 )

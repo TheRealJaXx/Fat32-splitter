@@ -22,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.CallSplit
 import androidx.compose.material.icons.automirrored.rounded.NoteAdd
+import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -55,6 +56,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.engine.Ps3IsoHelper
 import com.example.engine.SplitNaming
 import com.example.model.ChunkSizePreset
 import com.example.model.QueueItemStatus
@@ -75,6 +77,7 @@ fun SplitScreen(
   onSelectChunkPreset: (ChunkSizePreset) -> Unit,
   onSelectNamingFormat: (SplitNamingFormat) -> Unit,
   onSelectSmallFileAction: (SmallFileAction) -> Unit,
+  onTogglePs3IsoConvention: (Boolean) -> Unit,
   onToggleVerifyChecksum: (Boolean) -> Unit,
   onRemoveItem: (String) -> Unit,
   onClearQueue: () -> Unit,
@@ -338,6 +341,39 @@ fun SplitScreen(
                   horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                   Icon(
+                    imageVector = Icons.Rounded.Album,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.size(18.dp),
+                  )
+                  Column {
+                    Text("PS3 ISO naming & /PS3ISO", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                      "Route .iso to PS3ISO/<Title> [<ID>].iso",
+                      style = MaterialTheme.typography.bodySmall,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                  }
+                }
+                Switch(
+                  checked = settings.usePs3IsoConvention,
+                  onCheckedChange = onTogglePs3IsoConvention,
+                  enabled = !isRunning,
+                  modifier = Modifier.testTag("ps3_iso_convention_switch"),
+                )
+              }
+
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                Row(
+                  modifier = Modifier.weight(1f),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                  Icon(
                     imageVector = Icons.Rounded.Shield,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.tertiary,
@@ -439,6 +475,8 @@ fun SplitScreen(
               chunkLimitBytes = chunkLimit,
               namingFormat = settings.namingFormat,
               smallFileAction = settings.smallFileAction,
+              usePs3IsoConvention = settings.usePs3IsoConvention,
+              destinationFolderName = settings.outputTreeDisplayName,
               canRemove = !isRunning,
               onRemove = { onRemoveItem(item.id) },
             )
@@ -474,10 +512,13 @@ fun SplitScreen(
               Text(
                 text =
                   when {
-                    isRunning -> "Splitting in progress..."
+                    isRunning -> "Transferring..."
                     settings.outputTreeUri.isNullOrBlank() -> "Select Output Folder Above"
-                    uiState.totalEstimatedOutputParts == 0 -> "No Files Exceed Threshold"
-                    else -> "Split Now (${uiState.totalEstimatedOutputParts} output file${if (uiState.totalEstimatedOutputParts == 1) "" else "s"})"
+                    uiState.totalEstimatedOutputParts == 0 -> "No Files Selected for Transfer"
+                    uiState.oversizedCount == 0 ->
+                      "Copy Now (${uiState.totalEstimatedOutputParts} FAT32-safe file${if (uiState.totalEstimatedOutputParts == 1) "" else "s"})"
+                    else ->
+                      "Split & Copy (${uiState.totalEstimatedOutputParts} output file${if (uiState.totalEstimatedOutputParts == 1) "" else "s"})"
                   },
                 style = MaterialTheme.typography.labelLarge,
               )
@@ -495,13 +536,24 @@ private fun SplitQueueItemCard(
   chunkLimitBytes: Long,
   namingFormat: SplitNamingFormat,
   smallFileAction: SmallFileAction,
+  usePs3IsoConvention: Boolean,
+  destinationFolderName: String?,
   canRemove: Boolean,
   onRemove: () -> Unit,
 ) {
   val needsSplit = item.needsSplit(chunkLimitBytes)
   val estParts = if (needsSplit) SplitNaming.calculatePartCount(item.sizeBytes, chunkLimitBytes) else 1
-  val firstPartName = SplitNaming.partFileName(item.displayName, 0, namingFormat)
-  val lastPartName = SplitNaming.partFileName(item.displayName, (estParts - 1).coerceAtLeast(0), namingFormat)
+  val resolvedRelPath =
+    Ps3IsoHelper.resolveOutputRelativePath(
+      displayName = item.displayName,
+      relativePath = item.relativePath,
+      detectedTitleId = item.detectedPs3TitleId,
+      usePs3IsoConvention = usePs3IsoConvention,
+      destinationFolderName = destinationFolderName,
+    )
+  val outputFileName = resolvedRelPath.substringAfterLast('/')
+  val firstPartName = SplitNaming.partFileName(outputFileName, 0, namingFormat)
+  val lastPartName = SplitNaming.partFileName(outputFileName, (estParts - 1).coerceAtLeast(0), namingFormat)
 
   Card(
     modifier = Modifier.fillMaxWidth().testTag("split_item_card"),
@@ -598,8 +650,10 @@ private fun SplitQueueItemCard(
                 containerColor = MaterialTheme.colorScheme.secondaryContainer,
                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
               )
+              val dirPrefix = resolvedRelPath.substringBeforeLast('/', "")
+              val previewPrefix = if (dirPrefix.isEmpty()) firstPartName else "$dirPrefix/$firstPartName"
               Text(
-                text = "$firstPartName … ${lastPartName.substringAfterLast('.')}",
+                text = "$previewPrefix … ${lastPartName.substringAfterLast('.')}",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -608,10 +662,24 @@ private fun SplitQueueItemCard(
               )
             } else {
               StatusPill(
-                text = if (smallFileAction == SmallFileAction.COPY) "FAT32 SAFE (MIRROR)" else "FAT32 SAFE (SKIP)",
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = if (smallFileAction == SmallFileAction.COPY) "FAT32 OK (COPY)" else "FAT32 SAFE (SKIP)",
+                containerColor =
+                  if (smallFileAction == SmallFileAction.COPY) MaterialTheme.colorScheme.tertiaryContainer
+                  else MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor =
+                  if (smallFileAction == SmallFileAction.COPY) MaterialTheme.colorScheme.onTertiaryContainer
+                  else MaterialTheme.colorScheme.onSurfaceVariant,
               )
+              if (smallFileAction == SmallFileAction.COPY) {
+                Text(
+                  text = "→ $resolvedRelPath",
+                  style = MaterialTheme.typography.labelSmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                  modifier = Modifier.weight(1f),
+                )
+              }
             }
           }
         }
