@@ -1,6 +1,5 @@
 package com.example.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -41,7 +40,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -54,6 +52,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -105,6 +107,8 @@ fun FormatScreen(
 ) {
   val isBusy = uiState.isFormatting
   val selectedDrive = uiState.selectedDrive
+  var showFolderCustomization by rememberSaveable { mutableStateOf(false) }
+  var showDriveChecks by rememberSaveable { mutableStateOf(false) }
 
   Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
     LazyColumn(
@@ -300,170 +304,182 @@ fun FormatScreen(
                 }
               }
             }
+          }
+        }
+      }
 
-            // Collapsible Advanced Format Options
-            TextButton(
-              onClick = onToggleAdvancedOptions,
-              modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("toggle_advanced_format_button"),
-            ) {
-              Text(if (uiState.showAdvancedOptions) "Hide Advanced Format Options" else "Advanced Format Options (FAT32 / exFAT / NTFS)")
-              Spacer(modifier = Modifier.width(4.dp))
-              Icon(
-                imageVector = if (uiState.showAdvancedOptions) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                contentDescription = null,
+      item(key = "toggle_advanced_format_row") {
+        TextButton(
+          onClick = onToggleAdvancedOptions,
+          modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("toggle_advanced_format_button"),
+        ) {
+          Text(if (uiState.showAdvancedOptions) "Hide Advanced Format Options" else "Advanced Format Options (FAT32 / exFAT / NTFS)")
+          Spacer(modifier = Modifier.width(4.dp))
+          Icon(
+            imageVector = if (uiState.showAdvancedOptions) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+            contentDescription = null,
+          )
+        }
+      }
+
+      if (uiState.showAdvancedOptions) {
+        item(key = "adv_fs_header") {
+          Text(
+            text = "FILESYSTEM (GPT PARTITION TABLE)",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+
+        items(items = TargetFilesystem.entries, key = { "fs_${it.id}" }) { fs ->
+          val selected = uiState.filesystem == fs
+          OutlinedCard(
+            onClick = { if (!isBusy) onSelectFilesystem(fs) },
+            enabled = !isBusy,
+            modifier = Modifier.fillMaxWidth().testTag("fs_option_${fs.id}"),
+            shape = MaterialTheme.shapes.small,
+            colors =
+              CardDefaults.outlinedCardColors(
+                containerColor =
+                  if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                  else MaterialTheme.colorScheme.surfaceContainerLow
+              ),
+            border =
+              BorderStroke(
+                width = if (selected) 1.5.dp else 1.dp,
+                color =
+                  if (selected) MaterialTheme.colorScheme.primary
+                  else MaterialTheme.colorScheme.outlineVariant,
+              ),
+          ) {
+            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                Text(fs.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Surface(
+                  color =
+                    if (fs.androidRwSupported) MaterialTheme.colorScheme.tertiaryContainer
+                    else MaterialTheme.colorScheme.secondaryContainer,
+                  shape = MaterialTheme.shapes.extraSmall,
+                ) {
+                  Text(
+                    text = fs.badge,
+                    style = MaterialTheme.typography.labelSmall,
+                    color =
+                      if (fs.androidRwSupported) MaterialTheme.colorScheme.onTertiaryContainer
+                      else MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                  )
+                }
+              }
+              Text(
+                text = fs.description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
             }
+          }
+        }
 
-            AnimatedVisibility(visible = uiState.showAdvancedOptions) {
-              Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        item(key = "adv_volume_cluster_card") {
+          Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.medium,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+          ) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+              OutlinedTextField(
+                value = uiState.volumeLabel,
+                onValueChange = onVolumeLabelChange,
+                enabled = !isBusy,
+                singleLine = true,
+                label = { Text("Drive Name (Volume Label)") },
+                modifier = Modifier.fillMaxWidth().testTag("volume_label_input"),
+              )
 
-                Text(
-                  text = "FILESYSTEM (GPT PARTITION TABLE)",
-                  style = MaterialTheme.typography.labelSmall,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+              Text(
+                text = "CLUSTER SIZE",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
 
-                TargetFilesystem.entries.forEach { fs ->
-                  val selected = uiState.filesystem == fs
-                  OutlinedCard(
-                    onClick = { if (!isBusy) onSelectFilesystem(fs) },
+              Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+              ) {
+                uiState.filesystem.clusterOptionsBytes.forEach { clusterBytes ->
+                  FilterChip(
+                    selected = uiState.clusterSizeBytes == clusterBytes,
+                    onClick = { if (!isBusy) onSelectClusterSize(clusterBytes) },
                     enabled = !isBusy,
-                    modifier = Modifier.fillMaxWidth().testTag("fs_option_${fs.id}"),
-                    shape = MaterialTheme.shapes.small,
-                    colors =
-                      CardDefaults.outlinedCardColors(
-                        containerColor =
-                          if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                          else MaterialTheme.colorScheme.surfaceContainerLow
-                      ),
-                    border =
-                      BorderStroke(
-                        width = if (selected) 1.5.dp else 1.dp,
-                        color =
-                          if (selected) MaterialTheme.colorScheme.primary
-                          else MaterialTheme.colorScheme.outlineVariant,
-                      ),
-                  ) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                      Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                      ) {
-                        Text(fs.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        Surface(
-                          color =
-                            if (fs.androidRwSupported) MaterialTheme.colorScheme.tertiaryContainer
-                            else MaterialTheme.colorScheme.secondaryContainer,
-                          shape = MaterialTheme.shapes.extraSmall,
-                        ) {
-                          Text(
-                            text = fs.badge,
-                            style = MaterialTheme.typography.labelSmall,
-                            color =
-                              if (fs.androidRwSupported) MaterialTheme.colorScheme.onTertiaryContainer
-                              else MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                          )
-                        }
-                      }
-                      Text(
-                        text = fs.description,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                      )
-                    }
-                  }
+                    label = {
+                      Text("${clusterBytes / 1024}K", style = MaterialTheme.typography.labelMedium)
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("cluster_${clusterBytes / 1024}k"),
+                  )
                 }
+              }
 
-                OutlinedTextField(
-                  value = uiState.volumeLabel,
-                  onValueChange = onVolumeLabelChange,
-                  enabled = !isBusy,
-                  singleLine = true,
-                  label = { Text("Drive Name (Volume Label)") },
-                  modifier = Modifier.fillMaxWidth().testTag("volume_label_input"),
-                )
-
-                Text(
-                  text = "CLUSTER SIZE",
-                  style = MaterialTheme.typography.labelSmall,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-
-                Row(
-                  modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                  horizontalArrangement = Arrangement.spacedBy(8.dp),
+              if (uiState.filesystem == TargetFilesystem.NTFS) {
+                Surface(
+                  modifier = Modifier.fillMaxWidth(),
+                  shape = MaterialTheme.shapes.small,
+                  color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.25f),
+                  border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.55f)),
                 ) {
-                  uiState.filesystem.clusterOptionsBytes.forEach { clusterBytes ->
-                    FilterChip(
-                      selected = uiState.clusterSizeBytes == clusterBytes,
-                      onClick = { if (!isBusy) onSelectClusterSize(clusterBytes) },
-                      enabled = !isBusy,
-                      label = {
-                        Text("${clusterBytes / 1024}K", style = MaterialTheme.typography.labelMedium)
-                      },
-                      modifier = Modifier.heightIn(min = 48.dp).testTag("cluster_${clusterBytes / 1024}k"),
+                  Row(
+                    modifier = Modifier.padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                  ) {
+                    Icon(imageVector = Icons.Rounded.WarningAmber, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                    Text(
+                      text = "Most Android phones mount NTFS read-only. Pick FAT32 for PS2 OPL and copying files on Android.",
+                      style = MaterialTheme.typography.bodySmall,
                     )
                   }
                 }
+              }
 
-                if (uiState.filesystem == TargetFilesystem.NTFS) {
-                  Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.small,
-                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.25f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.55f)),
-                  ) {
-                    Row(
-                      modifier = Modifier.padding(10.dp),
-                      verticalAlignment = Alignment.CenterVertically,
-                      horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                      Icon(imageVector = Icons.Rounded.WarningAmber, contentDescription = null, tint = MaterialTheme.colorScheme.error)
-                      Text(
-                        text = "Most Android phones mount NTFS read-only. Pick FAT32 for PS2 OPL and copying files on Android.",
-                        style = MaterialTheme.typography.bodySmall,
-                      )
-                    }
-                  }
-                }
-
-                OutlinedButton(
-                  onClick = onRequestFormat,
-                  enabled = !isBusy && selectedDrive != null,
-                  modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("format_drive_button"),
-                  colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) {
-                  Icon(imageVector = Icons.Rounded.DeleteForever, contentDescription = null)
-                  Spacer(modifier = Modifier.width(8.dp))
-                  Text("Format to ${uiState.formatComboTitle}")
-                }
+              OutlinedButton(
+                onClick = onRequestFormat,
+                enabled = !isBusy && selectedDrive != null,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("format_drive_button"),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+              ) {
+                Icon(imageVector = Icons.Rounded.DeleteForever, contentDescription = null)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Format to ${uiState.formatComboTitle}")
               }
             }
           }
         }
       }
 
-      item(key = "opl_folders_section") {
-        OplFoldersCard(
-          ps2UiState = ps2UiState,
-          safCheckResult = uiState.safCheckResult,
-          isBusy = isBusy,
-          onPickTargetDrive = onPickMountedDrive,
-          onSelectRootMode = onSelectRootMode,
-          onToggleFolder = onToggleFolder,
-          onSelectDefaults = onSelectDefaults,
-          onSelectAll = onSelectAll,
-          onBuildFolders = onBuildFolders,
-          onDismissBuildStatus = onDismissBuildStatus,
-          onTestSafWriteAccess = onTestSafWriteAccess,
-          onDismissSafCheckResult = onDismissSafCheckResult,
-          onPickFilesToCheck = onPickFilesToCheck,
-          onClearCheckedFiles = onClearCheckedFiles,
-        )
-      }
+      oplFoldersSection(
+        ps2UiState = ps2UiState,
+        safCheckResult = uiState.safCheckResult,
+        isBusy = isBusy,
+        showFolderCustomization = showFolderCustomization,
+        showDriveChecks = showDriveChecks,
+        onToggleFolderCustomization = { showFolderCustomization = !showFolderCustomization },
+        onToggleDriveChecks = { showDriveChecks = !showDriveChecks },
+        onPickTargetDrive = onPickMountedDrive,
+        onSelectRootMode = onSelectRootMode,
+        onToggleFolder = onToggleFolder,
+        onSelectDefaults = onSelectDefaults,
+        onSelectAll = onSelectAll,
+        onBuildFolders = onBuildFolders,
+        onDismissBuildStatus = onDismissBuildStatus,
+        onTestSafWriteAccess = onTestSafWriteAccess,
+        onDismissSafCheckResult = onDismissSafCheckResult,
+        onPickFilesToCheck = onPickFilesToCheck,
+        onClearCheckedFiles = onClearCheckedFiles,
+      )
     }
 
     if (uiState.showConfirmDialog && selectedDrive != null) {

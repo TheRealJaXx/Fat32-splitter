@@ -1,6 +1,5 @@
 package com.example.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,6 +10,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
@@ -27,7 +28,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -38,10 +38,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -54,11 +50,14 @@ import com.example.engine.Ps2SmbFolder
 import com.example.engine.SplitNaming
 import com.example.ui.Ps2UiState
 
-@Composable
-fun OplFoldersCard(
+fun LazyListScope.oplFoldersSection(
   ps2UiState: Ps2UiState,
   safCheckResult: Pair<Boolean, String>?,
   isBusy: Boolean,
+  showFolderCustomization: Boolean,
+  showDriveChecks: Boolean,
+  onToggleFolderCustomization: () -> Unit,
+  onToggleDriveChecks: () -> Unit,
   onPickTargetDrive: () -> Unit,
   onSelectRootMode: (Ps2RootMode) -> Unit,
   onToggleFolder: (Ps2SmbFolder) -> Unit,
@@ -70,281 +69,287 @@ fun OplFoldersCard(
   onDismissSafCheckResult: () -> Unit,
   onPickFilesToCheck: () -> Unit,
   onClearCheckedFiles: () -> Unit,
-  modifier: Modifier = Modifier,
 ) {
-  var showFolderCustomization by rememberSaveable { mutableStateOf(false) }
-  var showDriveChecks by rememberSaveable { mutableStateOf(false) }
-
-  Card(
-    modifier = modifier.fillMaxWidth().testTag("opl_folders_card"),
-    shape = MaterialTheme.shapes.medium,
-    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-  ) {
-    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-      Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(
-          text = "2. OPL FOLDERS",
-          style = MaterialTheme.typography.labelSmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-          text = "Create the DVD, CD, and ART folders on your formatted USB drive.",
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-      }
-
-      // Mounted drive chooser (shared with PS2 tab)
-      Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.small,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-      ) {
-        Row(
-          modifier = Modifier.fillMaxWidth().padding(12.dp),
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-          Column(modifier = Modifier.weight(1f)) {
-            Text(
-              text = ps2UiState.effectiveTargetLabel ?: "No mounted drive chosen",
-              style = MaterialTheme.typography.titleSmall,
-              fontWeight = FontWeight.Bold,
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-              text =
-                if (ps2UiState.targetDisplayName != null) {
-                  "${ps2UiState.existingUpperFolderNames.size} OPL folder(s) present"
-                } else {
-                  "After formatting, replug USB and pick it here"
-                },
-              style = MaterialTheme.typography.bodySmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-          }
-          Spacer(modifier = Modifier.width(8.dp))
-          OutlinedButton(
-            onClick = onPickTargetDrive,
-            enabled = !isBusy && !ps2UiState.isBuilding,
-            modifier = Modifier.heightIn(min = 48.dp).testTag("format_pick_mounted_drive_button"),
-          ) {
-            if (ps2UiState.isInspecting) {
-              CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-            } else {
-              Icon(imageVector = Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp))
-            }
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(if (ps2UiState.targetTreeUri == null) "Choose Drive" else "Change")
-          }
+  item(key = "opl_folders_card") {
+    Card(
+      modifier = Modifier.fillMaxWidth().testTag("opl_folders_card"),
+      shape = MaterialTheme.shapes.medium,
+      colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+      border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+      Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+          Text(
+            text = "2. OPL FOLDERS",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+          Text(
+            text = "Create the DVD, CD, and ART folders on your formatted USB drive.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
         }
-      }
 
-      // Root mode selector
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-      ) {
-        Ps2RootMode.entries.forEach { mode ->
-          val selected = ps2UiState.rootMode == mode
-          OutlinedCard(
-            onClick = { if (!isBusy && !ps2UiState.isBuilding) onSelectRootMode(mode) },
-            enabled = !isBusy && !ps2UiState.isBuilding,
-            modifier = Modifier.weight(1f).testTag("ps2_root_mode_${mode.id}"),
-            shape = MaterialTheme.shapes.small,
-            colors =
-              CardDefaults.outlinedCardColors(
-                containerColor =
-                  if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                  else MaterialTheme.colorScheme.surfaceContainerLow
-              ),
-            border =
-              BorderStroke(
-                width = if (selected) 1.5.dp else 1.dp,
-                color =
-                  if (selected) MaterialTheme.colorScheme.primary
-                  else MaterialTheme.colorScheme.outlineVariant,
-              ),
+        // Mounted drive chooser (shared with PS2 tab)
+        Surface(
+          modifier = Modifier.fillMaxWidth(),
+          shape = MaterialTheme.shapes.small,
+          color = MaterialTheme.colorScheme.surfaceContainerLow,
+        ) {
+          Row(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
           ) {
-            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(modifier = Modifier.weight(1f)) {
               Text(
-                text = if (mode == Ps2RootMode.DRIVE_ROOT) "USB Root (/)" else "PS2SMB Folder",
+                text = ps2UiState.effectiveTargetLabel ?: "No mounted drive chosen",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
               )
               Text(
-                text = if (mode == Ps2RootMode.DRIVE_ROOT) "Direct PS2 USB" else "Network / SMB",
-                style = MaterialTheme.typography.labelSmall,
+                text =
+                  if (ps2UiState.targetDisplayName != null) {
+                    "${ps2UiState.existingUpperFolderNames.size} OPL folder(s) present"
+                  } else {
+                    "After formatting, replug USB and pick it here"
+                  },
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
             }
-          }
-        }
-      }
-
-      ps2UiState.lastBuildSummary?.let { summary ->
-        OplFolderResultBanner(summary = summary, onDismiss = onDismissBuildStatus)
-      }
-
-      ps2UiState.buildError?.let { errorMsg ->
-        Surface(
-          modifier = Modifier.fillMaxWidth().testTag("ps2_error_card"),
-          shape = MaterialTheme.shapes.small,
-          color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f),
-          border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
-        ) {
-          Row(
-            modifier = Modifier.fillMaxWidth().padding(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-          ) {
-            Icon(imageVector = Icons.Rounded.ErrorOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error)
             Spacer(modifier = Modifier.width(8.dp))
-            Text(text = errorMsg, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-            IconButton(onClick = onDismissBuildStatus, modifier = Modifier.minimumInteractiveComponentSize()) {
-              Icon(imageVector = Icons.Rounded.Close, contentDescription = "Dismiss")
+            OutlinedButton(
+              onClick = onPickTargetDrive,
+              enabled = !isBusy && !ps2UiState.isBuilding,
+              modifier = Modifier.heightIn(min = 48.dp).testTag("format_pick_mounted_drive_button"),
+            ) {
+              if (ps2UiState.isInspecting) {
+                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+              } else {
+                Icon(imageVector = Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp))
+              }
+              Spacer(modifier = Modifier.width(6.dp))
+              Text(if (ps2UiState.targetTreeUri == null) "Choose Drive" else "Change")
             }
           }
         }
-      }
 
-      // Main one-tap folder builder button
-      Button(
-        onClick = onBuildFolders,
-        enabled = !isBusy && !ps2UiState.isBuilding && ps2UiState.targetTreeUri != null && ps2UiState.selectedFolders.isNotEmpty(),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).testTag("ps2_build_folders_button"),
-        shape = MaterialTheme.shapes.medium,
-      ) {
-        if (ps2UiState.isBuilding) {
-          CircularProgressIndicator(
-            modifier = Modifier.size(18.dp),
-            strokeWidth = 2.dp,
-            color = MaterialTheme.colorScheme.onPrimary,
-          )
-        } else {
-          Icon(imageVector = Icons.Rounded.CreateNewFolder, contentDescription = null)
-        }
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-          text =
-            when {
-              ps2UiState.isBuilding -> "Creating OPL Folders..."
-              ps2UiState.targetTreeUri == null -> "Choose Drive Above First"
-              else -> "Create OPL Folders (${ps2UiState.selectedFolders.size})"
-            },
-          style = MaterialTheme.typography.labelLarge,
-        )
-      }
-
-      // Collapsible folder customization
-      TextButton(
-        onClick = { showFolderCustomization = !showFolderCustomization },
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("toggle_customize_folders_button"),
-      ) {
-        Text(
-          text =
-            if (showFolderCustomization) "Hide Folder List"
-            else "Customize Folders (${ps2UiState.selectedFolders.size}/${Ps2SmbFolder.entries.size})",
-        )
-        Spacer(modifier = Modifier.width(4.dp))
-        Icon(
-          imageVector = if (showFolderCustomization) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-          contentDescription = null,
-        )
-      }
-
-      AnimatedVisibility(visible = showFolderCustomization) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
-          ) {
-            TextButton(
-              onClick = onSelectDefaults,
-              enabled = !isBusy && !ps2UiState.isBuilding,
-              modifier = Modifier.heightIn(min = 48.dp).testTag("ps2_defaults_button"),
-            ) {
-              Text("Defaults")
-            }
-            TextButton(
-              onClick = onSelectAll,
-              enabled = !isBusy && !ps2UiState.isBuilding,
-              modifier = Modifier.heightIn(min = 48.dp).testTag("ps2_select_all_button"),
-            ) {
-              Text("All")
-            }
-          }
-
-          Ps2SmbFolder.entries.forEach { folder ->
-            val checked = folder in ps2UiState.selectedFolders
-            val alreadyExists = folder.folderName.uppercase() in ps2UiState.existingUpperFolderNames
+        // Root mode selector
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          Ps2RootMode.entries.forEach { mode ->
+            val selected = ps2UiState.rootMode == mode
             OutlinedCard(
-              onClick = { if (!isBusy && !ps2UiState.isBuilding) onToggleFolder(folder) },
+              onClick = { if (!isBusy && !ps2UiState.isBuilding) onSelectRootMode(mode) },
               enabled = !isBusy && !ps2UiState.isBuilding,
-              modifier = Modifier.fillMaxWidth().testTag("ps2_folder_${folder.folderName}"),
+              modifier = Modifier.weight(1f).testTag("ps2_root_mode_${mode.id}"),
               shape = MaterialTheme.shapes.small,
               colors =
                 CardDefaults.outlinedCardColors(
                   containerColor =
-                    if (checked) MaterialTheme.colorScheme.surfaceContainerHigh
+                    if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
                     else MaterialTheme.colorScheme.surfaceContainerLow
                 ),
+              border =
+                BorderStroke(
+                  width = if (selected) 1.5.dp else 1.dp,
+                  color =
+                    if (selected) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.outlineVariant,
+                ),
             ) {
-              Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-              ) {
-                Checkbox(
-                  checked = checked,
-                  onCheckedChange = { if (!isBusy && !ps2UiState.isBuilding) onToggleFolder(folder) },
+              Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                  text = if (mode == Ps2RootMode.DRIVE_ROOT) "USB Root (/)" else "PS2SMB Folder",
+                  style = MaterialTheme.typography.titleSmall,
+                  fontWeight = FontWeight.Bold,
                 )
-                Column(modifier = Modifier.weight(1f)) {
-                  Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                  ) {
-                    Text("${folder.folderName}/", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    if (ps2UiState.targetTreeUri != null) {
-                      Text(
-                        text = if (alreadyExists) "Exists" else "Missing",
-                        style = MaterialTheme.typography.labelSmall,
-                        color =
-                          if (alreadyExists) MaterialTheme.colorScheme.tertiary
-                          else MaterialTheme.colorScheme.onSurfaceVariant,
-                      )
-                    }
-                  }
-                  Text(
-                    text = folder.description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                  )
-                }
+                Text(
+                  text = if (mode == Ps2RootMode.DRIVE_ROOT) "Direct PS2 USB" else "Network / SMB",
+                  style = MaterialTheme.typography.labelSmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
               }
             }
           }
         }
+
+        ps2UiState.lastBuildSummary?.let { summary ->
+          OplFolderResultBanner(summary = summary, onDismiss = onDismissBuildStatus)
+        }
+
+        ps2UiState.buildError?.let { errorMsg ->
+          Surface(
+            modifier = Modifier.fillMaxWidth().testTag("ps2_error_card"),
+            shape = MaterialTheme.shapes.small,
+            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+          ) {
+            Row(
+              modifier = Modifier.fillMaxWidth().padding(10.dp),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Icon(imageVector = Icons.Rounded.ErrorOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+              Spacer(modifier = Modifier.width(8.dp))
+              Text(text = errorMsg, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+              IconButton(onClick = onDismissBuildStatus, modifier = Modifier.minimumInteractiveComponentSize()) {
+                Icon(imageVector = Icons.Rounded.Close, contentDescription = "Dismiss")
+              }
+            }
+          }
+        }
+
+        Button(
+          onClick = onBuildFolders,
+          enabled = !isBusy && !ps2UiState.isBuilding && ps2UiState.targetTreeUri != null && ps2UiState.selectedFolders.isNotEmpty(),
+          modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).testTag("ps2_build_folders_button"),
+          shape = MaterialTheme.shapes.medium,
+        ) {
+          if (ps2UiState.isBuilding) {
+            CircularProgressIndicator(
+              modifier = Modifier.size(18.dp),
+              strokeWidth = 2.dp,
+              color = MaterialTheme.colorScheme.onPrimary,
+            )
+          } else {
+            Icon(imageVector = Icons.Rounded.CreateNewFolder, contentDescription = null)
+          }
+          Spacer(modifier = Modifier.width(8.dp))
+          Text(
+            text =
+              when {
+                ps2UiState.isBuilding -> "Creating OPL Folders..."
+                ps2UiState.targetTreeUri == null -> "Choose Drive Above First"
+                else -> "Create OPL Folders (${ps2UiState.selectedFolders.size})"
+              },
+            style = MaterialTheme.typography.labelLarge,
+          )
+        }
       }
+    }
+  }
 
-      HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+  item(key = "toggle_customize_folders_row") {
+    TextButton(
+      onClick = onToggleFolderCustomization,
+      modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("toggle_customize_folders_button"),
+    ) {
+      Text(
+        text =
+          if (showFolderCustomization) "Hide Folder List"
+          else "Customize Folders (${ps2UiState.selectedFolders.size}/${Ps2SmbFolder.entries.size})",
+      )
+      Spacer(modifier = Modifier.width(4.dp))
+      Icon(
+        imageVector = if (showFolderCustomization) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+        contentDescription = null,
+      )
+    }
+  }
 
-      // Collapsible Compatibility & Write Checks
-      TextButton(
-        onClick = { showDriveChecks = !showDriveChecks },
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("toggle_drive_checks_button"),
+  if (showFolderCustomization) {
+    item(key = "opl_folders_quick_select") {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.End,
       ) {
-        Text(if (showDriveChecks) "Hide Drive Checks" else "Test Drive Write Access & Files")
-        Spacer(modifier = Modifier.width(4.dp))
-        Icon(
-          imageVector = if (showDriveChecks) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-          contentDescription = null,
-        )
+        TextButton(
+          onClick = onSelectDefaults,
+          enabled = !isBusy && !ps2UiState.isBuilding,
+          modifier = Modifier.heightIn(min = 48.dp).testTag("ps2_defaults_button"),
+        ) {
+          Text("Defaults")
+        }
+        TextButton(
+          onClick = onSelectAll,
+          enabled = !isBusy && !ps2UiState.isBuilding,
+          modifier = Modifier.heightIn(min = 48.dp).testTag("ps2_select_all_button"),
+        ) {
+          Text("All")
+        }
       }
+    }
 
-      AnimatedVisibility(visible = showDriveChecks) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    items(items = Ps2SmbFolder.entries, key = { "opl_folder_${it.folderName}" }) { folder ->
+      val checked = folder in ps2UiState.selectedFolders
+      val alreadyExists = folder.folderName.uppercase() in ps2UiState.existingUpperFolderNames
+      OutlinedCard(
+        onClick = { if (!isBusy && !ps2UiState.isBuilding) onToggleFolder(folder) },
+        enabled = !isBusy && !ps2UiState.isBuilding,
+        modifier = Modifier.fillMaxWidth().testTag("ps2_folder_${folder.folderName}"),
+        shape = MaterialTheme.shapes.small,
+        colors =
+          CardDefaults.outlinedCardColors(
+            containerColor =
+              if (checked) MaterialTheme.colorScheme.surfaceContainerHigh
+              else MaterialTheme.colorScheme.surfaceContainerLow
+          ),
+      ) {
+        Row(
+          modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Checkbox(
+            checked = checked,
+            onCheckedChange = { if (!isBusy && !ps2UiState.isBuilding) onToggleFolder(folder) },
+          )
+          Column(modifier = Modifier.weight(1f)) {
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.SpaceBetween,
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Text("${folder.folderName}/", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+              if (ps2UiState.targetTreeUri != null) {
+                Text(
+                  text = if (alreadyExists) "Exists" else "Missing",
+                  style = MaterialTheme.typography.labelSmall,
+                  color =
+                    if (alreadyExists) MaterialTheme.colorScheme.tertiary
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+              }
+            }
+            Text(
+              text = folder.description,
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
+        }
+      }
+    }
+  }
+
+  item(key = "toggle_drive_checks_row") {
+    TextButton(
+      onClick = onToggleDriveChecks,
+      modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("toggle_drive_checks_button"),
+    ) {
+      Text(if (showDriveChecks) "Hide Drive Checks" else "Test Drive Write Access & Files")
+      Spacer(modifier = Modifier.width(4.dp))
+      Icon(
+        imageVector = if (showDriveChecks) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+        contentDescription = null,
+      )
+    }
+  }
+
+  if (showDriveChecks) {
+    item(key = "opl_drive_checks_card") {
+      Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+      ) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
           Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
