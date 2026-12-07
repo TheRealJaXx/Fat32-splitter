@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/ic_split666_fg"
+        android:drawable="@drawable/open2loader_icon_fg_1796665453167"
         android:gravity="center" />
 </layer-list>

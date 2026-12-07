@@ -5,16 +5,7 @@ import com.example.model.SplitNamingFormat
 import java.util.Locale
 import kotlin.math.ceil
 
-data class ParsedSplitPart(
-  val baseFileName: String,
-  val partIndex: Int,
-  val format: SplitNamingFormat,
-)
-
 object SplitNaming {
-
-  private val ps3Regex = Regex("""^(.+)\.666(\d{2,})$""", RegexOption.IGNORE_CASE)
-  private val numericRegex = Regex("""^(.+)\.(\d{3,4})$""")
 
   fun clampFat32ChunkSize(requestedBytes: Long): Long =
     requestedBytes.coerceIn(1L, ChunkSizePreset.FAT32_MAX_BYTES)
@@ -26,10 +17,6 @@ object SplitNaming {
   ): String {
     require(zeroBasedPartIndex >= 0) { "Part index must be non-negative" }
     return when (format) {
-      SplitNamingFormat.PS3_666 -> {
-        val padded = zeroBasedPartIndex.toString().padStart(2, '0')
-        "$originalFileName.666$padded"
-      }
       SplitNamingFormat.SEQUENTIAL_001 -> {
         val oneBased = zeroBasedPartIndex + 1
         val padded = oneBased.toString().padStart(3, '0')
@@ -40,35 +27,6 @@ object SplitNaming {
         "$originalFileName.$padded"
       }
     }
-  }
-
-  fun parseSplitPart(fileName: String): ParsedSplitPart? {
-    val ps3Match = ps3Regex.matchEntire(fileName)
-    if (ps3Match != null) {
-      val base = ps3Match.groupValues[1]
-      val index = ps3Match.groupValues[2].toIntOrNull() ?: return null
-      return ParsedSplitPart(
-        baseFileName = base,
-        partIndex = index,
-        format = SplitNamingFormat.PS3_666,
-      )
-    }
-
-    val numMatch = numericRegex.matchEntire(fileName)
-    if (numMatch != null) {
-      val base = numMatch.groupValues[1]
-      val rawDigits = numMatch.groupValues[2]
-      val num = rawDigits.toIntOrNull() ?: return null
-      val format =
-        if (num == 0) SplitNamingFormat.ZERO_BASED_000 else SplitNamingFormat.SEQUENTIAL_001
-      return ParsedSplitPart(
-        baseFileName = base,
-        partIndex = num,
-        format = format,
-      )
-    }
-
-    return null
   }
 
   fun calculatePartCount(fileSizeBytes: Long, chunkSizeBytes: Long): Int {

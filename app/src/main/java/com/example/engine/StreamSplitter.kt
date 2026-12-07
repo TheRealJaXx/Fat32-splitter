@@ -131,7 +131,7 @@ object StreamSplitter {
             }
           }
 
-          // Handle 0-byte source file cleanly by creating .66600 / .001 empty part
+          // Handle 0-byte source file cleanly by creating .000 / .001 empty part
           if (partIndex == 0 && !partStreamOpened && sourceSizeBytes == 0L) {
             currentOut = openPartOutput(0, partName)
             partStreamOpened = true

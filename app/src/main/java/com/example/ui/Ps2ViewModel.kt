@@ -4,15 +4,18 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.SettingsRepository
+import com.example.engine.Ps2ArtworkManager
 import com.example.engine.Ps2BuildSummary
+import com.example.engine.Ps2DriveGame
 import com.example.engine.Ps2DriveLibrary
+import com.example.engine.Ps2DriveLibraryManager
 import com.example.engine.Ps2FileClassification
 import com.example.engine.Ps2RootMode
 import com.example.engine.Ps2SmbBuilder
 import com.example.engine.Ps2SmbFolder
 import com.example.engine.SafFileHelper
 import com.example.engine.SplitNaming
-import com.example.engine.UlCfgEntry
 import com.example.model.TransferProgressState
 import com.example.service.ActivePs2GameJobConfig
 import com.example.service.SplitTransferService
@@ -23,6 +26,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -49,8 +53,12 @@ data class Ps2UiState(
   val mediaTypeByte: Int = Ps2SmbBuilder.PS2_MEDIA_DVD,
   val splitAsUlCfg: Boolean = true,
   val verifyChecksums: Boolean = true,
+  val autoDownloadArtwork: Boolean = true,
   val ps2TransferState: TransferProgressState = TransferProgressState.Idle,
   val driveLibrary: Ps2DriveLibrary? = null,
+  val downloadingArtGameIds: Set<String> = emptySet(),
+  val isDownloadingAllArt: Boolean = false,
+  val pendingDeleteGame: Ps2DriveGame? = null,
 ) {
   val effectiveTargetLabel: String?
     get() =
@@ -76,9 +84,6 @@ data class Ps2UiState(
   val previewFirstPartName: String
     get() = Ps2SmbBuilder.ulPartFileName(gameTitle.ifBlank { "PS2_Game" }, gameId, 0)
 
-  val previewLastPartName: String
-    get() = Ps2SmbBuilder.ulPartFileName(gameTitle.ifBlank { "PS2_Game" }, gameId, expectedUlPartCount - 1)
-
   val previewDirectIsoPath: String
     get() {
       val folder = if (mediaTypeByte == Ps2SmbBuilder.PS2_MEDIA_CD) "CD" else "DVD"
@@ -94,19 +99,28 @@ data class Ps2UiState(
 
 class Ps2ViewModel(application: Application) : AndroidViewModel(application) {
 
+  private val settingsRepo = SettingsRepository(application)
   private val _uiState = MutableStateFlow(Ps2UiState())
   val uiState: StateFlow<Ps2UiState> = _uiState.asStateFlow()
 
   private val _events = MutableSharedFlow<String>(extraBufferCapacity = 4)
   val events: SharedFlow<String> = _events.asSharedFlow()
 
+  private val attemptedAutoArtGameIds = mutableSetOf<String>()
+
   init {
+    viewModelScope.launch {
+      settingsRepo.settingsFlow.collect { settings ->
+        _uiState.update { it.copy(autoDownloadArtwork = settings.autoDownloadArtwork) }
+      }
+    }
+
     viewModelScope.launch {
       TransferCoordinator.ps2ProgressState.collect { progress ->
         _uiState.update { it.copy(ps2TransferState = progress) }
         if (progress is TransferProgressState.Completed) {
           val state = _uiState.value
-          state.targetTreeUri?.let { uri -> inspectCurrentTree(uri, state.rootMode) }
+          state.targetTreeUri?.let { uri -> inspectCurrentTree(uri, state.rootMode, autoFetchArt = true) }
         }
       }
     }
@@ -115,6 +129,7 @@ class Ps2ViewModel(application: Application) : AndroidViewModel(application) {
   fun onTargetDrivePicked(treeUri: Uri) {
     val app = getApplication<Application>()
     SafFileHelper.takePersistablePermission(app, treeUri, writeAccess = true)
+    attemptedAutoArtGameIds.clear()
     _uiState.update {
       it.copy(
         targetTreeUri = treeUri,
@@ -122,23 +137,28 @@ class Ps2ViewModel(application: Application) : AndroidViewModel(application) {
         buildError = null,
       )
     }
-    inspectCurrentTree(treeUri, _uiState.value.rootMode)
+    inspectCurrentTree(treeUri, _uiState.value.rootMode, autoFetchArt = true)
   }
 
   fun selectRootMode(mode: Ps2RootMode) {
+    attemptedAutoArtGameIds.clear()
     _uiState.update { it.copy(rootMode = mode, lastBuildSummary = null, buildError = null) }
     _uiState.value.targetTreeUri?.let { uri ->
-      inspectCurrentTree(uri, mode)
+      inspectCurrentTree(uri, mode, autoFetchArt = true)
     }
   }
 
-  private fun inspectCurrentTree(treeUri: Uri, mode: Ps2RootMode) {
+  private fun inspectCurrentTree(
+    treeUri: Uri,
+    mode: Ps2RootMode,
+    autoFetchArt: Boolean = false,
+  ) {
     val app = getApplication<Application>()
     viewModelScope.launch {
       _uiState.update { it.copy(isInspecting = true) }
       try {
         val inspection = Ps2SmbBuilder.inspectTree(app, treeUri, mode)
-        val library = Ps2SmbBuilder.syncUlCfgWithDrive(app, treeUri, mode)
+        val library = Ps2DriveLibraryManager.syncAndScanDriveLibrary(app, treeUri, mode)
         _uiState.update {
           it.copy(
             targetDisplayName = inspection.treeDisplayName,
@@ -152,6 +172,9 @@ class Ps2ViewModel(application: Application) : AndroidViewModel(application) {
           _events.tryEmit(
             "Updated ul.cfg automatically (removed ${library.removedStaleCount}, fixed ${library.updatedPartCountCount})"
           )
+        }
+        if (autoFetchArt && _uiState.value.autoDownloadArtwork && library.missingArtworkCount > 0) {
+          autoDownloadMissingArtwork(treeUri, mode, library)
         }
       } catch (t: Throwable) {
         _uiState.update {
@@ -168,22 +191,142 @@ class Ps2ViewModel(application: Application) : AndroidViewModel(application) {
   fun refreshDriveLibrary() {
     val state = _uiState.value
     val uri = state.targetTreeUri ?: return
-    inspectCurrentTree(uri, state.rootMode)
+    inspectCurrentTree(uri, state.rootMode, autoFetchArt = false)
   }
 
-  fun deleteUlGame(entry: UlCfgEntry) {
+  fun toggleAutoDownloadArtwork(enabled: Boolean) {
+    viewModelScope.launch {
+      settingsRepo.updateAutoDownloadArtwork(enabled)
+    }
+    if (enabled) {
+      val state = _uiState.value
+      val uri = state.targetTreeUri ?: return
+      val lib = state.driveLibrary ?: return
+      if (lib.missingArtworkCount > 0) {
+        viewModelScope.launch { autoDownloadMissingArtwork(uri, state.rootMode, lib) }
+      }
+    }
+  }
+
+  private suspend fun autoDownloadMissingArtwork(
+    treeUri: Uri,
+    mode: Ps2RootMode,
+    library: Ps2DriveLibrary,
+  ) {
+    val pending =
+      library.games.filter {
+        !it.hasArtwork && it.canDownloadArtwork && attemptedAutoArtGameIds.add("${mode.id}:${it.gameId}")
+      }
+    if (pending.isEmpty()) return
+    downloadCoversForGames(treeUri, mode, pending, announceIfNoneFound = false)
+  }
+
+  fun downloadArtworkForGame(game: Ps2DriveGame) {
     val state = _uiState.value
     val treeUri = state.targetTreeUri ?: return
-    val app = getApplication<Application>()
+    if (!game.canDownloadArtwork) {
+      _events.tryEmit("Set a valid PS2 Game ID (e.g. SLUS_203.12) to fetch cover art")
+      return
+    }
     viewModelScope.launch {
-      _uiState.update { it.copy(isInspecting = true) }
+      downloadCoversForGames(treeUri, state.rootMode, listOf(game), announceIfNoneFound = true)
+    }
+  }
+
+  fun downloadMissingArtwork() {
+    val state = _uiState.value
+    val treeUri = state.targetTreeUri ?: return
+    val gamesToFetch = state.driveLibrary?.games?.filter { !it.hasArtwork && it.canDownloadArtwork }.orEmpty()
+    if (gamesToFetch.isEmpty()) {
+      _events.tryEmit("All detected games already have OPL artwork")
+      return
+    }
+    viewModelScope.launch {
+      downloadCoversForGames(treeUri, state.rootMode, gamesToFetch, announceIfNoneFound = true)
+    }
+  }
+
+  private suspend fun downloadCoversForGames(
+    treeUri: Uri,
+    mode: Ps2RootMode,
+    games: List<Ps2DriveGame>,
+    announceIfNoneFound: Boolean,
+  ) {
+    val app = getApplication<Application>()
+    _uiState.update { state ->
+      state.copy(
+        isDownloadingAllArt = games.size > 1,
+        downloadingArtGameIds = state.downloadingArtGameIds + games.map { it.id },
+      )
+    }
+
+    var downloadedCount = 0
+    val uniqueByGameId = games.distinctBy { it.gameId }
+    val updatedArtByGameId = mutableMapOf<String, Uri>()
+
+    try {
+      for (game in uniqueByGameId) {
+        val savedUri = Ps2ArtworkManager.downloadCoverToDrive(app, treeUri, mode, game.gameId)
+        if (savedUri != null) {
+          downloadedCount++
+          updatedArtByGameId[game.gameId] = savedUri
+        }
+      }
+
+      if (updatedArtByGameId.isNotEmpty()) {
+        val inspection = Ps2SmbBuilder.inspectTree(app, treeUri, mode)
+        _uiState.update { state ->
+          val currentLib = state.driveLibrary
+          val patchedLib =
+            currentLib?.copy(
+              games =
+                currentLib.games.map { item ->
+                  val newUri = updatedArtByGameId[item.gameId]
+                  if (newUri != null) item.copy(artUri = newUri) else item
+                }
+            )
+          state.copy(
+            driveLibrary = patchedLib,
+            existingUpperFolderNames = inspection.existingUpperNames,
+          )
+        }
+        _events.tryEmit("Saved $downloadedCount OPL cover(s) to ART/")
+      } else if (announceIfNoneFound) {
+        _events.tryEmit("No OPL cover art found online for selected game(s)")
+      }
+    } finally {
+      _uiState.update { state ->
+        state.copy(
+          isDownloadingAllArt = false,
+          downloadingArtGameIds = state.downloadingArtGameIds - games.map { it.id }.toSet(),
+        )
+      }
+    }
+  }
+
+  fun requestDeleteGame(game: Ps2DriveGame) {
+    _uiState.update { it.copy(pendingDeleteGame = game) }
+  }
+
+  fun dismissDeleteDialog() {
+    _uiState.update { it.copy(pendingDeleteGame = null) }
+  }
+
+  fun confirmDeleteGame() {
+    val state = _uiState.value
+    val game = state.pendingDeleteGame ?: return
+    val treeUri = state.targetTreeUri ?: return
+    val app = getApplication<Application>()
+    _uiState.update { it.copy(pendingDeleteGame = null, isInspecting = true) }
+
+    viewModelScope.launch {
       try {
-        val updated = Ps2SmbBuilder.deleteUlGameFromDrive(app, treeUri, state.rootMode, entry)
+        val updated = Ps2DriveLibraryManager.deleteGameFromDrive(app, treeUri, state.rootMode, game)
         _uiState.update { it.copy(driveLibrary = updated, isInspecting = false) }
-        _events.tryEmit("Removed ${entry.gameTitle} and updated ul.cfg")
+        _events.tryEmit("Deleted ${game.displayTitle}")
       } catch (t: Throwable) {
         _uiState.update {
-          it.copy(isInspecting = false, buildError = t.message ?: "Could not delete ${entry.gameTitle}")
+          it.copy(isInspecting = false, buildError = t.message ?: "Could not delete ${game.displayTitle}")
         }
       }
     }
@@ -262,7 +405,7 @@ class Ps2ViewModel(application: Application) : AndroidViewModel(application) {
     }
   }
 
-  fun startPs2GameJob(overwriteExisting: Boolean = true) {
+  fun startPs2GameJob() {
     val state = _uiState.value
     val treeUri = state.targetTreeUri
     val isoUri = state.selectedIsoUri
@@ -278,36 +421,39 @@ class Ps2ViewModel(application: Application) : AndroidViewModel(application) {
     if (state.ps2TransferState is TransferProgressState.Running) return
 
     val app = getApplication<Application>()
-    TransferCoordinator.setPs2Progress(
-      TransferProgressState.Running(
-        isJoinMode = false,
-        currentFileName = state.gameTitle.ifBlank { isoName },
-        currentPartLabel = "Preparing transfer...",
-        fileIndex = 1,
-        totalFiles = 1,
-        bytesProcessed = 0L,
-        totalBytes = state.selectedIsoSizeBytes,
-        speedBytesPerSec = 0L,
-        elapsedMillis = 0L,
+    viewModelScope.launch {
+      val overwriteExisting = settingsRepo.settingsFlow.first().overwriteExisting
+      TransferCoordinator.setPs2Progress(
+        TransferProgressState.Running(
+          isJoinMode = false,
+          currentFileName = state.gameTitle.ifBlank { isoName },
+          currentPartLabel = "Preparing transfer...",
+          fileIndex = 1,
+          totalFiles = 1,
+          bytesProcessed = 0L,
+          totalBytes = state.selectedIsoSizeBytes,
+          speedBytesPerSec = 0L,
+          elapsedMillis = 0L,
+        )
       )
-    )
-    SplitTransferService.startPs2Game(
-      context = app,
-      config =
-        ActivePs2GameJobConfig(
-          sourceUri = isoUri,
-          sourceName = isoName,
-          sourceSizeBytes = state.selectedIsoSizeBytes,
-          outputTreeUri = treeUri,
-          rootMode = state.rootMode,
-          splitAsUlCfg = state.effectiveSplitAsUlCfg,
-          gameTitle = state.gameTitle.ifBlank { Ps2SmbBuilder.deriveTitleFromFileName(isoName) },
-          gameId = state.gameId.ifBlank { "SLUS_000.00" },
-          mediaTypeByte = state.mediaTypeByte,
-          verifyChecksums = state.verifyChecksums,
-          overwriteExisting = overwriteExisting,
-        ),
-    )
+      SplitTransferService.startPs2Game(
+        context = app,
+        config =
+          ActivePs2GameJobConfig(
+            sourceUri = isoUri,
+            sourceName = isoName,
+            sourceSizeBytes = state.selectedIsoSizeBytes,
+            outputTreeUri = treeUri,
+            rootMode = state.rootMode,
+            splitAsUlCfg = state.effectiveSplitAsUlCfg,
+            gameTitle = state.gameTitle.ifBlank { Ps2SmbBuilder.deriveTitleFromFileName(isoName) },
+            gameId = state.gameId.ifBlank { "SLUS_000.00" },
+            mediaTypeByte = state.mediaTypeByte,
+            verifyChecksums = state.verifyChecksums,
+            overwriteExisting = overwriteExisting,
+          ),
+      )
+    }
   }
 
   fun cancelPs2GameJob() {
@@ -378,7 +524,7 @@ class Ps2ViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update {
           it.copy(
             isBuilding = false,
-            buildError = t.message ?: "Android denied folder creation on the selected drive. Make sure it is formatted as MBR + FAT32.",
+            buildError = t.message ?: "Android denied folder creation on the selected drive. Format as GPT + FAT32 or exFAT.",
           )
         }
       }

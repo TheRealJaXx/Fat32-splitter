@@ -21,7 +21,7 @@ object ExFatFormatter {
       .filter { it >= ' ' && it != '\\' && it != '/' && it != ':' && it != '*' && it != '?' && it != '"' && it != '<' && it != '>' && it != '|' }
       .trim()
       .take(11)
-      .ifBlank { "PS3USB" }
+      .ifBlank { "PS2USB" }
 
   suspend fun format(
     device: BlockDevice,

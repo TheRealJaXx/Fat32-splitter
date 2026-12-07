@@ -7,18 +7,13 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
-import com.example.model.JoinGroup
-import com.example.model.JoinPartItem
-import com.example.model.SplitNamingFormat
-import com.example.model.SplitQueueItem
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-data class ScannedDocument(
+data class SafDocumentInfo(
   val uri: Uri,
   val displayName: String,
-  val relativePath: String,
   val sizeBytes: Long,
 )
 
@@ -26,9 +21,9 @@ object SafFileHelper {
 
   /**
    * Custom unregistered MIME type prevents AOSP FileSystemProvider from appending ".bin"
-   * to PS3 split extensions such as ".66600" or ".001".
+   * to extensionless OPL ul.* split parts or ul.cfg.
    */
-  private const val SPLIT_PART_MIME_TYPE = "application/x-split666"
+  private const val RAW_BINARY_MIME_TYPE = "application/x-ps2assist-bin"
 
   fun takePersistablePermission(context: Context, uri: Uri, writeAccess: Boolean) {
     val flags =
@@ -78,23 +73,23 @@ object SafFileHelper {
         val treeName = resolveTreeDisplayName(context, treeUri)
         val rootDocId = DocumentsContract.getTreeDocumentId(treeUri)
         val rootDocUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, rootDocId)
-        val probeName = ".ps3assist_probe_${System.currentTimeMillis()}"
+        val probeName = ".ps2assist_probe_${System.currentTimeMillis()}"
         val createdUri =
-          DocumentsContract.createDocument(resolver, rootDocUri, SPLIT_PART_MIME_TYPE, probeName)
+          DocumentsContract.createDocument(resolver, rootDocUri, RAW_BINARY_MIME_TYPE, probeName)
             ?: throw IOException("Android denied write access to '$treeName' (mounted read-only).")
         try {
           resolver.openOutputStream(createdUri, "w")?.use { out ->
-            out.write(byteArrayOf(0x50, 0x53, 0x33, 0x21))
+            out.write(byteArrayOf(0x50, 0x53, 0x32, 0x21))
             out.flush()
           } ?: throw IOException("Could not open write stream on '$treeName'.")
         } finally {
           runCatching { DocumentsContract.deleteDocument(resolver, createdUri) }
         }
-        "Read-write verified on '$treeName' — Android can create folders & copy files."
+        "Read-write verified on '$treeName' — Android can create PS2SMB folders & copy files."
       }
     }
 
-  suspend fun querySingleDocument(context: Context, uri: Uri): SplitQueueItem? =
+  suspend fun querySingleDocument(context: Context, uri: Uri): SafDocumentInfo? =
     withContext(Dispatchers.IO) {
       val resolver = context.contentResolver
       var name: String? = null
@@ -127,105 +122,12 @@ object SafFileHelper {
           }.getOrDefault(0L)
       }
 
-      SplitQueueItem(
-        id = uri.toString(),
+      SafDocumentInfo(
         uri = uri,
         displayName = resolvedName,
-        relativePath = resolvedName,
         sizeBytes = size.coerceAtLeast(0L),
       )
     }
-
-  suspend fun scanTreeDocuments(
-    context: Context,
-    treeUri: Uri,
-    recursive: Boolean = true,
-  ): List<ScannedDocument> =
-    withContext(Dispatchers.IO) {
-      val resolver = context.contentResolver
-      val rootDocId = DocumentsContract.getTreeDocumentId(treeUri)
-      val results = mutableListOf<ScannedDocument>()
-      scanDirectoryRecursive(
-        resolver = resolver,
-        treeUri = treeUri,
-        parentDocId = rootDocId,
-        currentPrefix = "",
-        recursive = recursive,
-        results = results,
-      )
-      results.sortedBy { it.relativePath.lowercase() }
-    }
-
-  private fun scanDirectoryRecursive(
-    resolver: ContentResolver,
-    treeUri: Uri,
-    parentDocId: String,
-    currentPrefix: String,
-    recursive: Boolean,
-    results: MutableList<ScannedDocument>,
-  ) {
-    val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId)
-    val projection =
-      arrayOf(
-        DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-        DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-        DocumentsContract.Document.COLUMN_MIME_TYPE,
-        DocumentsContract.Document.COLUMN_SIZE,
-      )
-
-    resolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
-      val idCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
-      val nameCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
-      val mimeCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
-      val sizeCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE)
-
-      while (cursor.moveToNext()) {
-        val docId = if (idCol >= 0) cursor.getString(idCol) else continue
-        val name = if (nameCol >= 0) cursor.getString(nameCol) ?: continue else continue
-        val mime = if (mimeCol >= 0) cursor.getString(mimeCol) else null
-        val size = if (sizeCol >= 0 && !cursor.isNull(sizeCol)) cursor.getLong(sizeCol) else 0L
-
-        val relPath = if (currentPrefix.isEmpty()) name else "$currentPrefix/$name"
-        if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
-          if (recursive) {
-            scanDirectoryRecursive(
-              resolver = resolver,
-              treeUri = treeUri,
-              parentDocId = docId,
-              currentPrefix = relPath,
-              recursive = true,
-              results = results,
-            )
-          }
-        } else {
-          val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
-          results.add(
-            ScannedDocument(
-              uri = docUri,
-              displayName = name,
-              relativePath = relPath,
-              sizeBytes = size.coerceAtLeast(0L),
-            )
-          )
-        }
-      }
-    }
-  }
-
-  fun ensureSubdirectories(
-    resolver: ContentResolver,
-    treeUri: Uri,
-    relativeFilePath: String,
-  ): Uri {
-    val rootDocId = DocumentsContract.getTreeDocumentId(treeUri)
-    var currentDocUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, rootDocId)
-    val segments = relativeFilePath.split('/').dropLast(1).filter { it.isNotBlank() }
-
-    for (segment in segments) {
-      currentDocUri = ensureSingleDirectory(resolver, treeUri, currentDocUri, segment)
-    }
-    return currentDocUri
-  }
 
   fun ensureSingleDirectory(
     resolver: ContentResolver,
@@ -345,10 +247,10 @@ object SafFileHelper {
 
     val mimeType =
       if (isSplitPart) {
-        SPLIT_PART_MIME_TYPE
+        RAW_BINARY_MIME_TYPE
       } else {
         val ext = fileName.substringAfterLast('.', "").lowercase()
-        MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: SPLIT_PART_MIME_TYPE
+        MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: RAW_BINARY_MIME_TYPE
       }
 
     return DocumentsContract.createDocument(resolver, parentDocUri, mimeType, fileName)
@@ -390,61 +292,5 @@ object SafFileHelper {
       }
     }
     return null
-  }
-
-  fun buildJoinGroups(documents: List<ScannedDocument>): List<JoinGroup> {
-    data class GroupKey(
-      val folderPath: String,
-      val baseName: String,
-      val formatFamily: String,
-    )
-
-    val buckets = linkedMapOf<GroupKey, MutableList<Pair<ParsedSplitPart, ScannedDocument>>>()
-    for (doc in documents) {
-      val parsed = SplitNaming.parseSplitPart(doc.displayName) ?: continue
-      val folder = doc.relativePath.substringBeforeLast('/', "")
-      val familyKey =
-        when (parsed.format) {
-          SplitNamingFormat.PS3_666 -> "ps3"
-          SplitNamingFormat.SEQUENTIAL_001,
-          SplitNamingFormat.ZERO_BASED_000 -> "numeric"
-        }
-      val key = GroupKey(folder, parsed.baseFileName, familyKey)
-      buckets.getOrPut(key) { mutableListOf() }.add(parsed to doc)
-    }
-
-    return buckets.entries.map { (key, entries) ->
-      val sorted = entries.sortedBy { it.first.partIndex }
-      val minIdx = sorted.first().first.partIndex
-      val maxIdx = sorted.last().first.partIndex
-      val resolvedFormat =
-        when {
-          sorted.first().first.format == SplitNamingFormat.PS3_666 -> SplitNamingFormat.PS3_666
-          minIdx == 0 -> SplitNamingFormat.ZERO_BASED_000
-          else -> SplitNamingFormat.SEQUENTIAL_001
-        }
-      val expectedStart = if (resolvedFormat == SplitNamingFormat.SEQUENTIAL_001) 1 else 0
-      val presentSet = sorted.map { it.first.partIndex }.toSet()
-      val missing = (expectedStart..maxIdx).filter { it !in presentSet }
-
-      val parts =
-        sorted.map { (parsed, doc) ->
-          JoinPartItem(
-            uri = doc.uri,
-            displayName = doc.displayName,
-            partIndex = parsed.partIndex,
-            sizeBytes = doc.sizeBytes,
-          )
-        }
-
-      JoinGroup(
-        id = "${key.folderPath}|${key.baseName}|${resolvedFormat.id}",
-        baseFileName = key.baseName,
-        format = resolvedFormat,
-        parts = parts,
-        totalBytes = parts.sumOf { it.sizeBytes },
-        missingIndices = missing,
-      )
-    }
   }
 }

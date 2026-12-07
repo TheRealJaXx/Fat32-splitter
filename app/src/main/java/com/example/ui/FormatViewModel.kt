@@ -36,10 +36,11 @@ import kotlinx.coroutines.launch
 data class FormatUiState(
   val drives: List<UsbDriveInfo> = emptyList(),
   val selectedDeviceId: Int? = null,
-  val partitionTable: PartitionTableType = PartitionTableType.MBR,
-  val filesystem: TargetFilesystem = TargetFilesystem.EXFAT,
-  val volumeLabel: String = "PS3USB",
-  val clusterSizeBytes: Int = TargetFilesystem.EXFAT.defaultClusterBytes,
+  val partitionTable: PartitionTableType = PartitionTableType.GPT,
+  val filesystem: TargetFilesystem = TargetFilesystem.FAT32,
+  val volumeLabel: String = "PS2USB",
+  val clusterSizeBytes: Int = TargetFilesystem.FAT32.defaultClusterBytes,
+  val showAdvancedOptions: Boolean = false,
   val showConfirmDialog: Boolean = false,
   val confirmTypedText: String = "",
   val jobState: FormatJobState = FormatJobState.Idle,
@@ -54,6 +55,12 @@ data class FormatUiState(
   val isConfirmPhraseMatched: Boolean
     get() = confirmTypedText.trim() == REQUIRED_CONFIRM_PHRASE
 
+  val isOplPresetActive: Boolean
+    get() =
+      filesystem == TargetFilesystem.FAT32 &&
+        volumeLabel.trim().equals("PS2USB", ignoreCase = true) &&
+        clusterSizeBytes == TargetFilesystem.FAT32.defaultClusterBytes
+
   val formatComboTitle: String
     get() = "${partitionTable.shortLabel} + ${filesystem.title}"
 
@@ -66,10 +73,10 @@ class FormatViewModel(application: Application) : AndroidViewModel(application) 
 
   private val _drives = MutableStateFlow<List<UsbDriveInfo>>(emptyList())
   private val _selectedDeviceId = MutableStateFlow<Int?>(null)
-  private val _partitionTable = MutableStateFlow(PartitionTableType.MBR)
-  private val _filesystem = MutableStateFlow(TargetFilesystem.EXFAT)
-  private val _volumeLabel = MutableStateFlow("PS3USB")
-  private val _clusterSizeBytes = MutableStateFlow(TargetFilesystem.EXFAT.defaultClusterBytes)
+  private val _filesystem = MutableStateFlow(TargetFilesystem.FAT32)
+  private val _volumeLabel = MutableStateFlow("PS2USB")
+  private val _clusterSizeBytes = MutableStateFlow(TargetFilesystem.FAT32.defaultClusterBytes)
+  private val _showAdvancedOptions = MutableStateFlow(false)
   private val _showConfirmDialog = MutableStateFlow(false)
   private val _confirmTypedText = MutableStateFlow("")
   private val _safCheckResult = MutableStateFlow<Pair<Boolean, String>?>(null)
@@ -81,10 +88,10 @@ class FormatViewModel(application: Application) : AndroidViewModel(application) 
     combine(
       _drives,
       _selectedDeviceId,
-      _partitionTable,
       _filesystem,
       _volumeLabel,
       _clusterSizeBytes,
+      _showAdvancedOptions,
       _showConfirmDialog,
       _confirmTypedText,
       DriveFormatCoordinator.formatState,
@@ -93,10 +100,10 @@ class FormatViewModel(application: Application) : AndroidViewModel(application) 
       @Suppress("UNCHECKED_CAST")
       val drives = values[0] as List<UsbDriveInfo>
       val selectedId = values[1] as Int?
-      val table = values[2] as PartitionTableType
-      val fs = values[3] as TargetFilesystem
-      val label = values[4] as String
-      val cluster = values[5] as Int
+      val fs = values[2] as TargetFilesystem
+      val label = values[3] as String
+      val cluster = values[4] as Int
+      val showAdvanced = values[5] as Boolean
       val showConfirm = values[6] as Boolean
       val typed = values[7] as String
       val jobState = values[8] as FormatJobState
@@ -105,10 +112,11 @@ class FormatViewModel(application: Application) : AndroidViewModel(application) 
       FormatUiState(
         drives = drives,
         selectedDeviceId = selectedId,
-        partitionTable = table,
+        partitionTable = PartitionTableType.GPT,
         filesystem = fs,
         volumeLabel = label,
         clusterSizeBytes = cluster,
+        showAdvancedOptions = showAdvanced,
         showConfirmDialog = showConfirm,
         confirmTypedText = typed,
         jobState = jobState,
@@ -245,13 +253,19 @@ class FormatViewModel(application: Application) : AndroidViewModel(application) 
     }
   }
 
-  fun selectPartitionTable(table: PartitionTableType) {
-    _partitionTable.value = table
+  fun presetGptFat32() {
+    _filesystem.value = TargetFilesystem.FAT32
+    _volumeLabel.value = "PS2USB"
+    _clusterSizeBytes.value = TargetFilesystem.FAT32.defaultClusterBytes
   }
 
-  fun presetMbrFat32() {
-    _partitionTable.value = PartitionTableType.MBR
-    selectFilesystem(TargetFilesystem.FAT32)
+  fun formatDriveForOpl() {
+    presetGptFat32()
+    openConfirmDialog()
+  }
+
+  fun toggleAdvancedOptions() {
+    _showAdvancedOptions.value = !_showAdvancedOptions.value
   }
 
   fun selectFilesystem(fs: TargetFilesystem) {
@@ -345,7 +359,7 @@ class FormatViewModel(application: Application) : AndroidViewModel(application) 
         ActiveFormatJobConfig(
           usbDevice = usbDevice,
           deviceTitle = drive.displayTitle,
-          partitionTable = state.partitionTable,
+          partitionTable = PartitionTableType.GPT,
           filesystem = state.filesystem,
           volumeLabel = sanitizedLabel,
           clusterSizeBytes = state.clusterSizeBytes,

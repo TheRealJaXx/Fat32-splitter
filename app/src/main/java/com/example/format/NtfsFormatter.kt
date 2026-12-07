@@ -21,7 +21,7 @@ object NtfsFormatter {
   private const val EPOCH_DIFF_100NS = 116_444_736_000_000_000L
 
   fun sanitizeVolumeLabel(raw: String): String =
-    raw.trim().take(32).ifBlank { "PS3USB" }
+    raw.trim().take(32).ifBlank { "PS2USB" }
 
   suspend fun format(
     device: BlockDevice,

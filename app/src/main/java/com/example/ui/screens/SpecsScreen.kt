@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,11 +13,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Calculate
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -28,16 +32,19 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.example.engine.Ps2SmbBuilder
 import com.example.engine.SplitNaming
 import com.example.model.ThemeMode
 import com.example.ui.MainUiState
@@ -47,16 +54,18 @@ fun SpecsScreen(
   uiState: MainUiState,
   onToggleOverwrite: (Boolean) -> Unit,
   onToggleVerifyChecksum: (Boolean) -> Unit,
+  onToggleAutoDownloadArtwork: (Boolean) -> Unit,
   onSelectThemeMode: (ThemeMode) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val settings = uiState.settings
-  var calcGibInput by remember { mutableStateOf("8.5") }
+  var showCalculator by rememberSaveable { mutableStateOf(false) }
+  var calcGibInput by remember { mutableStateOf("4.7") }
   val parsedGib = calcGibInput.toDoubleOrNull()?.coerceIn(0.01, 200.0) ?: 0.0
   val simBytes = (parsedGib * 1024.0 * 1024.0 * 1024.0).toLong()
   val partSizes =
-    remember(simBytes, settings.effectiveChunkSizeBytes) {
-      SplitNaming.calculatePartSizes(simBytes, settings.effectiveChunkSizeBytes)
+    remember(simBytes) {
+      SplitNaming.calculatePartSizes(simBytes, Ps2SmbBuilder.PS2_UL_CHUNK_BYTES)
     }
 
   Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -65,87 +74,37 @@ fun SpecsScreen(
       contentPadding = PaddingValues(16.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-      item(key = "calculator") {
-        Card(
+      item(key = "quick_start") {
+        Surface(
           modifier = Modifier.fillMaxWidth(),
           shape = MaterialTheme.shapes.medium,
-          colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+          color = MaterialTheme.colorScheme.surfaceContainerLow,
           border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         ) {
-          Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+          Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
               Icon(
-                imageVector = Icons.Rounded.Calculate,
+                imageVector = Icons.Rounded.Info,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
               )
-              Text("FAT32 Chunk Calculator", style = MaterialTheme.typography.titleMedium)
+              Text("How to Set Up Your PS2 Drive", style = MaterialTheme.typography.titleMedium)
             }
-
-            Text(
-              text =
-                "Preview exact part names and byte sizes using your active chunk threshold (${SplitNaming.formatBytesHuman(settings.effectiveChunkSizeBytes)}).",
-              style = MaterialTheme.typography.bodySmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            GuideBullet(
+              title = "1. Format Drive for OPL (Format Tab)",
+              body = "Plug in your USB drive, go to Format, and tap Format Drive for OPL. Then unplug and replug it.",
             )
-
-            OutlinedTextField(
-              value = calcGibInput,
-              onValueChange = { raw ->
-                calcGibInput = raw.filter { it.isDigit() || it == '.' }.take(6)
-              },
-              label = { Text("Simulated ISO / File Size (GiB)") },
-              suffix = { Text("GiB") },
-              singleLine = true,
-              keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-              modifier = Modifier.fillMaxWidth().testTag("calculator_gib_input"),
+            GuideBullet(
+              title = "2. Create OPL Folders (Format Tab)",
+              body = "Tap Choose Drive in OPL Folders and hit Create OPL Folders to make DVD/, CD/, and ART/.",
             )
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-              listOf("4.7" to "DVD5", "8.5" to "DVD9", "22.5" to "BD25", "45.0" to "BD50").forEach { (gib, label) ->
-                FilterChip(
-                  selected = calcGibInput == gib,
-                  onClick = { calcGibInput = gib },
-                  label = { Text(label, style = MaterialTheme.typography.labelSmall) },
-                  modifier = Modifier.heightIn(min = 48.dp),
-                )
-              }
-            }
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            Text(
-              text = "PREVIEW (${partSizes.size} OUTPUT PART${if (partSizes.size == 1) "" else "S"})",
-              style = MaterialTheme.typography.labelSmall,
-              color = MaterialTheme.colorScheme.primary,
+            GuideBullet(
+              title = "3. Add PS2 Games (PS2 Tab)",
+              body = "Pick your .iso game files and tap Add Game to Drive. Games over 4 GB split automatically and covers download into ART/.",
             )
-
-            partSizes.take(6).forEachIndexed { idx, bytes ->
-              Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-              ) {
-                Text(
-                  text = SplitNaming.partFileName("backup.iso", idx, settings.namingFormat),
-                  style = MaterialTheme.typography.labelMedium,
-                )
-                Text(
-                  text = "${SplitNaming.formatBytesHuman(bytes)} (${SplitNaming.formatBytesExact(bytes)})",
-                  style = MaterialTheme.typography.labelMedium,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-              }
-            }
-            if (partSizes.size > 6) {
-              Text(
-                text = "... and ${partSizes.size - 6} more part(s)",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-              )
-            }
           }
         }
       }
@@ -158,7 +117,7 @@ fun SpecsScreen(
           border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         ) {
           Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Transfer & Appearance", style = MaterialTheme.typography.titleMedium)
+            Text("Settings", style = MaterialTheme.typography.titleMedium)
 
             Row(
               modifier = Modifier.fillMaxWidth(),
@@ -166,9 +125,29 @@ fun SpecsScreen(
               verticalAlignment = Alignment.CenterVertically,
             ) {
               Column(modifier = Modifier.weight(1f)) {
-                Text("Overwrite existing outputs", style = MaterialTheme.typography.titleSmall)
+                Text("Auto-download box art", style = MaterialTheme.typography.titleSmall)
                 Text(
-                  "Replace matching .666xx or merged files in destination",
+                  "Automatically download covers into ART/ when scanning your drive",
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+              }
+              Switch(
+                checked = settings.autoDownloadArtwork,
+                onCheckedChange = onToggleAutoDownloadArtwork,
+                modifier = Modifier.testTag("auto_art_switch"),
+              )
+            }
+
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.SpaceBetween,
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Column(modifier = Modifier.weight(1f)) {
+                Text("Replace existing game files", style = MaterialTheme.typography.titleSmall)
+                Text(
+                  "Overwrite if the same game is already on the drive",
                   style = MaterialTheme.typography.bodySmall,
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -186,9 +165,9 @@ fun SpecsScreen(
               verticalAlignment = Alignment.CenterVertically,
             ) {
               Column(modifier = Modifier.weight(1f)) {
-                Text("CRC32 integrity check", style = MaterialTheme.typography.titleSmall)
+                Text("Verify file copies", style = MaterialTheme.typography.titleSmall)
                 Text(
-                  "Compute stream checksum and verify exact byte counts",
+                  "Double-check exact bytes when splitting games",
                   style = MaterialTheme.typography.bodySmall,
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -202,7 +181,7 @@ fun SpecsScreen(
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
             Text(
-              text = "THEME APPEARANCE",
+              text = "THEME",
               style = MaterialTheme.typography.labelSmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -223,40 +202,63 @@ fun SpecsScreen(
         }
       }
 
-      item(key = "fat32_guide") {
-        Surface(
+      item(key = "calculator") {
+        Card(
           modifier = Modifier.fillMaxWidth(),
           shape = MaterialTheme.shapes.medium,
-          color = MaterialTheme.colorScheme.surfaceContainerLow,
+          colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
           border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         ) {
-          Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(8.dp),
+          Column(modifier = Modifier.padding(12.dp)) {
+            TextButton(
+              onClick = { showCalculator = !showCalculator },
+              modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             ) {
+              Icon(imageVector = Icons.Rounded.Calculate, contentDescription = null)
+              Spacer(modifier = Modifier.width(8.dp))
+              Text(if (showCalculator) "Hide Split Size Calculator" else "Split Size Calculator (Optional)")
+              Spacer(modifier = Modifier.width(4.dp))
               Icon(
-                imageVector = Icons.Rounded.Info,
+                imageVector = if (showCalculator) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.secondary,
               )
-              Text("PS3 & FAT32 Reference", style = MaterialTheme.typography.titleMedium)
             }
-            GuideBullet(
-              title = "Why 4,294,967,295 bytes?",
-              body =
-                "FAT32 stores file sizes as an unsigned 32-bit integer, making 4 GiB minus 1 byte the absolute ceiling. 4095 MiB leaves a 1 MiB margin.",
-            )
-            GuideBullet(
-              title = "How .66600 naming works",
-              body =
-                "Backup managers such as multiMAN and irisMAN automatically detect .66600, .66601, ... sequences inside PS3_GAME or PS3ISO folders and reassemble them when copying to internal storage.",
-            )
-            GuideBullet(
-              title = "USB OTG on Android",
-              body =
-                "Plug in a FAT32-formatted USB drive via USB-C OTG, tap 'Choose Destination', and grant folder access directly through Android's Storage Access Framework.",
-            )
+
+            AnimatedVisibility(visible = showCalculator) {
+              Column(
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+              ) {
+                OutlinedTextField(
+                  value = calcGibInput,
+                  onValueChange = { raw ->
+                    calcGibInput = raw.filter { it.isDigit() || it == '.' }.take(6)
+                  },
+                  label = { Text("ISO Size (GiB)") },
+                  suffix = { Text("GiB") },
+                  singleLine = true,
+                  keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                  modifier = Modifier.fillMaxWidth().testTag("calculator_gib_input"),
+                )
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                  listOf("0.65" to "CD", "4.35" to "DVD5", "7.95" to "DVD9").forEach { (gib, label) ->
+                    FilterChip(
+                      selected = calcGibInput == gib,
+                      onClick = { calcGibInput = gib },
+                      label = { Text(label, style = MaterialTheme.typography.labelSmall) },
+                      modifier = Modifier.heightIn(min = 48.dp),
+                    )
+                  }
+                }
+
+                Text(
+                  text = "${partSizes.size} part(s) of 1 GiB max",
+                  style = MaterialTheme.typography.labelSmall,
+                  color = MaterialTheme.colorScheme.primary,
+                )
+              }
+            }
           }
         }
       }

@@ -28,10 +28,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.CallMerge
-import androidx.compose.material.icons.automirrored.rounded.CallSplit
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SportsEsports
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Usb
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -66,12 +64,9 @@ import com.example.model.ThemeMode
 import com.example.ui.FormatViewModel
 import com.example.ui.MainViewModel
 import com.example.ui.Ps2ViewModel
-import com.example.ui.components.CustomChunkSizeDialog
 import com.example.ui.screens.FormatScreen
-import com.example.ui.screens.JoinScreen
 import com.example.ui.screens.Ps2AssistScreen
 import com.example.ui.screens.SpecsScreen
-import com.example.ui.screens.SplitScreen
 import com.example.ui.theme.Split666Theme
 
 class MainActivity : ComponentActivity() {
@@ -79,14 +74,14 @@ class MainActivity : ComponentActivity() {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
     setContent {
-      Ps3AssistApp()
+      Ps2AssistApp()
     }
   }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Ps3AssistApp(
+fun Ps2AssistApp(
   viewModel: MainViewModel = viewModel(),
   formatViewModel: FormatViewModel = viewModel(),
   ps2ViewModel: Ps2ViewModel = viewModel(),
@@ -103,12 +98,6 @@ fun Ps3AssistApp(
       ThemeMode.DARK -> true
       ThemeMode.LIGHT -> false
     }
-
-  LaunchedEffect(Unit) {
-    viewModel.snackbarEvents.collect { msg ->
-      snackbarHostState.showSnackbar(msg)
-    }
-  }
 
   LaunchedEffect(Unit) {
     formatViewModel.events.collect { msg ->
@@ -159,36 +148,10 @@ fun Ps3AssistApp(
     }
   }
 
-  // Back button from secondary tabs returns to primary Split tab
-  BackHandler(enabled = uiState.activeTab != AppTab.SPLIT) {
-    viewModel.selectTab(AppTab.SPLIT)
+  // Back button from secondary tabs returns to primary PS2 tab
+  BackHandler(enabled = uiState.activeTab != AppTab.PS2) {
+    viewModel.selectTab(AppTab.PS2)
   }
-
-  // SAF Launchers (zero storage permission required!)
-  val splitFilesLauncher =
-    rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-      viewModel.onSplitFilesPicked(uris)
-    }
-
-  val splitFolderLauncher =
-    rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-      uri?.let(viewModel::onSplitFolderPicked)
-    }
-
-  val joinFilesLauncher =
-    rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-      viewModel.onJoinFilesPicked(uris)
-    }
-
-  val joinFolderLauncher =
-    rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-      uri?.let(viewModel::onJoinFolderPicked)
-    }
-
-  val outputFolderLauncher =
-    rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-      uri?.let(viewModel::onOutputFolderPicked)
-    }
 
   val verifySafWriteLauncher =
     rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -250,9 +213,9 @@ fun Ps3AssistApp(
                   Text(
                     text =
                       when (uiState.activeTab) {
-                        AppTab.PS2 -> "PS2 • FAT32"
-                        AppTab.FORMAT -> "${formatUiState.partitionTable.shortLabel}+${formatUiState.filesystem.shortLabel}"
-                        else -> "FAT32"
+                        AppTab.PS2 -> "GAMES"
+                        AppTab.FORMAT -> "DRIVE SETUP"
+                        AppTab.SPECS -> "SETTINGS"
                       },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -275,28 +238,10 @@ fun Ps3AssistApp(
               tonalElevation = 3.dp,
             ) {
               NavigationBarItem(
-                selected = uiState.activeTab == AppTab.SPLIT,
-                onClick = { viewModel.selectTab(AppTab.SPLIT) },
-                icon = {
-                  Icon(Icons.AutoMirrored.Rounded.CallSplit, contentDescription = "Split files")
-                },
-                label = { Text(stringResource(R.string.tab_split)) },
-                modifier = Modifier.testTag("nav_tab_split"),
-              )
-              NavigationBarItem(
-                selected = uiState.activeTab == AppTab.JOIN,
-                onClick = { viewModel.selectTab(AppTab.JOIN) },
-                icon = {
-                  Icon(Icons.AutoMirrored.Rounded.CallMerge, contentDescription = "Merge split parts")
-                },
-                label = { Text(stringResource(R.string.tab_join)) },
-                modifier = Modifier.testTag("nav_tab_join"),
-              )
-              NavigationBarItem(
                 selected = uiState.activeTab == AppTab.PS2,
                 onClick = { viewModel.selectTab(AppTab.PS2) },
                 icon = {
-                  Icon(Icons.Rounded.SportsEsports, contentDescription = "PS2 Assist PS2SMB builder")
+                  Icon(Icons.Rounded.SportsEsports, contentDescription = "Open2Loader PS2 games")
                 },
                 label = { Text(stringResource(R.string.tab_ps2)) },
                 modifier = Modifier.testTag("nav_tab_ps2"),
@@ -305,7 +250,7 @@ fun Ps3AssistApp(
                 selected = uiState.activeTab == AppTab.FORMAT,
                 onClick = { viewModel.selectTab(AppTab.FORMAT) },
                 icon = {
-                  Icon(Icons.Rounded.Usb, contentDescription = "Format USB drive")
+                  Icon(Icons.Rounded.Usb, contentDescription = "Format drive and OPL folders")
                 },
                 label = { Text(stringResource(R.string.tab_format)) },
                 modifier = Modifier.testTag("nav_tab_format"),
@@ -314,7 +259,7 @@ fun Ps3AssistApp(
                 selected = uiState.activeTab == AppTab.SPECS,
                 onClick = { viewModel.selectTab(AppTab.SPECS) },
                 icon = {
-                  Icon(Icons.Rounded.Tune, contentDescription = "Specs and calculator")
+                  Icon(Icons.Rounded.Settings, contentDescription = "Settings and guide")
                 },
                 label = { Text(stringResource(R.string.tab_tools)) },
                 modifier = Modifier.testTag("nav_tab_specs"),
@@ -330,28 +275,10 @@ fun Ps3AssistApp(
               containerColor = MaterialTheme.colorScheme.surface,
             ) {
               NavigationRailItem(
-                selected = uiState.activeTab == AppTab.SPLIT,
-                onClick = { viewModel.selectTab(AppTab.SPLIT) },
-                icon = {
-                  Icon(Icons.AutoMirrored.Rounded.CallSplit, contentDescription = "Split files")
-                },
-                label = { Text(stringResource(R.string.tab_split)) },
-                modifier = Modifier.testTag("rail_tab_split"),
-              )
-              NavigationRailItem(
-                selected = uiState.activeTab == AppTab.JOIN,
-                onClick = { viewModel.selectTab(AppTab.JOIN) },
-                icon = {
-                  Icon(Icons.AutoMirrored.Rounded.CallMerge, contentDescription = "Merge split parts")
-                },
-                label = { Text(stringResource(R.string.tab_join)) },
-                modifier = Modifier.testTag("rail_tab_join"),
-              )
-              NavigationRailItem(
                 selected = uiState.activeTab == AppTab.PS2,
                 onClick = { viewModel.selectTab(AppTab.PS2) },
                 icon = {
-                  Icon(Icons.Rounded.SportsEsports, contentDescription = "PS2 Assist PS2SMB builder")
+                  Icon(Icons.Rounded.SportsEsports, contentDescription = "Open2Loader PS2 games")
                 },
                 label = { Text(stringResource(R.string.tab_ps2)) },
                 modifier = Modifier.testTag("rail_tab_ps2"),
@@ -360,7 +287,7 @@ fun Ps3AssistApp(
                 selected = uiState.activeTab == AppTab.FORMAT,
                 onClick = { viewModel.selectTab(AppTab.FORMAT) },
                 icon = {
-                  Icon(Icons.Rounded.Usb, contentDescription = "Format USB drive")
+                  Icon(Icons.Rounded.Usb, contentDescription = "Format drive and OPL folders")
                 },
                 label = { Text(stringResource(R.string.tab_format)) },
                 modifier = Modifier.testTag("rail_tab_format"),
@@ -369,7 +296,7 @@ fun Ps3AssistApp(
                 selected = uiState.activeTab == AppTab.SPECS,
                 onClick = { viewModel.selectTab(AppTab.SPECS) },
                 icon = {
-                  Icon(Icons.Rounded.Tune, contentDescription = "Specs and calculator")
+                  Icon(Icons.Rounded.Settings, contentDescription = "Settings and guide")
                 },
                 label = { Text(stringResource(R.string.tab_tools)) },
                 modifier = Modifier.testTag("rail_tab_specs"),
@@ -379,84 +306,47 @@ fun Ps3AssistApp(
 
           Box(modifier = Modifier.weight(1f).fillMaxSize()) {
             when (uiState.activeTab) {
-              AppTab.SPLIT ->
-                SplitScreen(
-                  uiState = uiState,
-                  onPickFiles = { splitFilesLauncher.launch(arrayOf("*/*")) },
-                  onScanFolder = { splitFolderLauncher.launch(null) },
-                  onPickOutputFolder = { outputFolderLauncher.launch(null) },
-                  onSelectChunkPreset = viewModel::selectChunkPreset,
-                  onSelectNamingFormat = viewModel::selectNamingFormat,
-                  onSelectSmallFileAction = viewModel::selectSmallFileAction,
-                  onTogglePs3IsoConvention = viewModel::toggleUsePs3IsoConvention,
-                  onToggleVerifyChecksum = viewModel::toggleVerifyChecksums,
-                  onRemoveItem = viewModel::removeSplitItem,
-                  onClearQueue = viewModel::clearSplitQueue,
-                  onStartSplit = {
-                    requestNotificationsIfNeeded()
-                    viewModel.startSplitJob()
-                  },
-                  onCancelTransfer = viewModel::cancelTransfer,
-                  onDismissProgress = viewModel::dismissProgressState,
-                )
-
-              AppTab.JOIN ->
-                JoinScreen(
-                  uiState = uiState,
-                  onPickPartFiles = { joinFilesLauncher.launch(arrayOf("*/*")) },
-                  onScanFolderForParts = { joinFolderLauncher.launch(null) },
-                  onPickOutputFolder = { outputFolderLauncher.launch(null) },
-                  onRemoveGroup = viewModel::removeJoinGroup,
-                  onClearGroups = viewModel::clearJoinGroups,
-                  onStartJoin = {
-                    requestNotificationsIfNeeded()
-                    viewModel.startJoinJob()
-                  },
-                  onCancelTransfer = viewModel::cancelTransfer,
-                  onDismissProgress = viewModel::dismissProgressState,
-                )
-
               AppTab.PS2 ->
                 Ps2AssistScreen(
                   uiState = ps2UiState,
                   onPickFat32Drive = { ps2DriveLauncher.launch(null) },
-                  onOpenFat32Formatter = {
-                    formatViewModel.presetMbrFat32()
+                  onOpenFormatTab = {
+                    formatViewModel.presetGptFat32()
                     viewModel.selectTab(AppTab.FORMAT)
                   },
                   onSelectRootMode = ps2ViewModel::selectRootMode,
                   onRefreshDriveLibrary = ps2ViewModel::refreshDriveLibrary,
-                  onDeleteUlGame = ps2ViewModel::deleteUlGame,
+                  onToggleAutoDownloadArtwork = ps2ViewModel::toggleAutoDownloadArtwork,
+                  onDownloadAllArtwork = ps2ViewModel::downloadMissingArtwork,
+                  onDownloadSingleArtwork = ps2ViewModel::downloadArtworkForGame,
+                  onRequestDeleteGame = ps2ViewModel::requestDeleteGame,
+                  onConfirmDeleteGame = ps2ViewModel::confirmDeleteGame,
+                  onDismissDeleteDialog = ps2ViewModel::dismissDeleteDialog,
                   onPickPs2Iso = { ps2GameIsoLauncher.launch(arrayOf("*/*")) },
                   onClearPs2Iso = ps2ViewModel::clearSelectedIso,
                   onGameTitleChange = ps2ViewModel::updateGameTitle,
                   onGameIdChange = ps2ViewModel::updateGameId,
                   onSelectMediaType = ps2ViewModel::selectMediaType,
                   onSelectSplitMode = ps2ViewModel::setSplitAsUlCfg,
-                  onToggleVerifyChecksum = ps2ViewModel::toggleVerifyChecksums,
                   onStartPs2Game = {
                     requestNotificationsIfNeeded()
-                    ps2ViewModel.startPs2GameJob(uiState.settings.overwriteExisting)
+                    ps2ViewModel.startPs2GameJob()
                   },
                   onCancelPs2Game = ps2ViewModel::cancelPs2GameJob,
                   onDismissPs2TransferState = ps2ViewModel::dismissPs2TransferState,
-                  onToggleFolder = ps2ViewModel::toggleFolder,
-                  onSelectDefaults = ps2ViewModel::selectDefaultFolders,
-                  onSelectAll = ps2ViewModel::selectAllFolders,
-                  onBuildFolders = ps2ViewModel::buildFolders,
-                  onPickFilesToCheck = { ps2CheckFilesLauncher.launch(arrayOf("*/*")) },
-                  onClearCheckedFiles = ps2ViewModel::clearCheckedFiles,
                   onDismissStatus = ps2ViewModel::dismissStatus,
                 )
 
               AppTab.FORMAT ->
                 FormatScreen(
                   uiState = formatUiState,
+                  ps2UiState = ps2UiState,
                   onRefreshDevices = formatViewModel::refreshDevices,
                   onSelectDrive = formatViewModel::selectDrive,
                   onRequestPermission = formatViewModel::requestUsbPermission,
                   onProbeDrive = formatViewModel::probeDrive,
-                  onSelectPartitionTable = formatViewModel::selectPartitionTable,
+                  onFormatForOpl = formatViewModel::formatDriveForOpl,
+                  onToggleAdvancedOptions = formatViewModel::toggleAdvancedOptions,
                   onSelectFilesystem = formatViewModel::selectFilesystem,
                   onVolumeLabelChange = formatViewModel::updateVolumeLabel,
                   onSelectClusterSize = formatViewModel::selectClusterSize,
@@ -470,6 +360,15 @@ fun Ps3AssistApp(
                   onDismissJobState = formatViewModel::dismissJobState,
                   onTestSafWriteAccess = { verifySafWriteLauncher.launch(null) },
                   onDismissSafCheckResult = formatViewModel::dismissSafCheckResult,
+                  onPickMountedDrive = { ps2DriveLauncher.launch(null) },
+                  onSelectRootMode = ps2ViewModel::selectRootMode,
+                  onToggleFolder = ps2ViewModel::toggleFolder,
+                  onSelectDefaults = ps2ViewModel::selectDefaultFolders,
+                  onSelectAll = ps2ViewModel::selectAllFolders,
+                  onBuildFolders = ps2ViewModel::buildFolders,
+                  onDismissBuildStatus = ps2ViewModel::dismissStatus,
+                  onPickFilesToCheck = { ps2CheckFilesLauncher.launch(arrayOf("*/*")) },
+                  onClearCheckedFiles = ps2ViewModel::clearCheckedFiles,
                 )
 
               AppTab.SPECS ->
@@ -477,19 +376,12 @@ fun Ps3AssistApp(
                   uiState = uiState,
                   onToggleOverwrite = viewModel::toggleOverwriteExisting,
                   onToggleVerifyChecksum = viewModel::toggleVerifyChecksums,
+                  onToggleAutoDownloadArtwork = viewModel::toggleAutoDownloadArtwork,
                   onSelectThemeMode = viewModel::selectThemeMode,
                 )
             }
           }
         }
-      }
-
-      if (uiState.showCustomSizeDialog) {
-        CustomChunkSizeDialog(
-          initialMib = uiState.settings.customSizeMib,
-          onDismiss = viewModel::dismissCustomSizeDialog,
-          onConfirm = viewModel::saveCustomSizeMib,
-        )
       }
     }
   }

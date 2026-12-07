@@ -1,18 +1,10 @@
 <resources>
-    <string name="app_name">PS3 Assist</string>
-    <string name="app_tagline">FAT32 Splitter &amp; USB Drive Formatter</string>
-    <string name="tab_split">Split</string>
-    <string name="tab_join">Merge</string>
+    <string name="app_name">Open2Loader</string>
+    <string name="app_tagline">OPL PS2SMB Builder &amp; GPT USB Formatter</string>
     <string name="tab_ps2">PS2</string>
     <string name="tab_format">Format</string>
-    <string name="tab_tools">Specs</string>
-    <string name="action_pick_files">Pick Files</string>
-    <string name="action_scan_folder">Scan Folder</string>
-    <string name="action_pick_output">Choose Destination</string>
-    <string name="action_start_split">Split Queue</string>
-    <string name="action_start_join">Merge Parts</string>
+    <string name="tab_tools">Settings</string>
     <string name="action_cancel">Cancel</string>
-    <string name="action_clear_queue">Clear Queue</string>
-    <string name="notification_channel_name">File Transfer &amp; Drive Prep</string>
-    <string name="notification_channel_desc">Shows live progress while splitting, merging, or formatting USB drives</string>
+    <string name="notification_channel_name">PS2 Transfer &amp; Drive Prep</string>
+    <string name="notification_channel_desc">Shows live progress while transferring PS2 games, artwork, or formatting USB drives</string>
 </resources>

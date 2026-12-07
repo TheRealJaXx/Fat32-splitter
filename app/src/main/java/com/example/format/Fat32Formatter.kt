@@ -17,7 +17,7 @@ object Fat32Formatter {
         .filter { it in 'A'..'Z' || it in '0'..'9' || it == '_' || it == '-' || it == ' ' }
         .trim()
         .take(11)
-    return cleaned.ifBlank { "PS3USB" }
+    return cleaned.ifBlank { "PS2USB" }
   }
 
   fun computeSectorsPerCluster(partitionSectors: Long, sectorSizeBytes: Int, requestedClusterBytes: Int): Int {

@@ -1,6 +1,6 @@
 {
-  "name": "PS3 Assist",
-  "description": "PS3 and FAT32 file splitter, merger, and USB OTG MBR/NTFS/FAT32 drive formatter for Android.",
+  "name": "Open2Loader",
+  "description": "Open2Loader: PS2 OPL PS2SMB builder, 1 GiB ul.cfg splitter, artwork downloader, and GPT USB OTG drive formatter for Android.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

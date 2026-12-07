@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "PS3 Assist"
+rootProject.name = "Open2Loader"
 
 include(":app")

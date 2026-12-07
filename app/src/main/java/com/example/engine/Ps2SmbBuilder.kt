@@ -138,15 +138,6 @@ data class UlCfgSyncResult(
   val updatedPartCountCount: Int,
 )
 
-data class Ps2DriveLibrary(
-  val ulEntries: List<UlCfgEntry>,
-  val dvdIsos: List<String>,
-  val cdIsos: List<String>,
-  val autoSyncedUlCfg: Boolean,
-  val removedStaleCount: Int,
-  val updatedPartCountCount: Int,
-)
-
 object Ps2SmbBuilder {
 
   const val PS2SMB_DIR_NAME = "PS2SMB"
@@ -419,116 +410,50 @@ object Ps2SmbBuilder {
     )
   }
 
-  suspend fun syncUlCfgWithDrive(
+  suspend fun extractGameIdFromIsoQuick(
     context: Context,
-    treeUri: Uri,
-    rootMode: Ps2RootMode,
-  ): Ps2DriveLibrary =
+    uri: Uri,
+  ): String? =
     withContext(Dispatchers.IO) {
-      val resolver = context.contentResolver
-      val rootDocId = DocumentsContract.getTreeDocumentId(treeUri)
-      val rootDocUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, rootDocId)
-      val baseDocUri =
-        when (rootMode) {
-          Ps2RootMode.PS2SMB_SUBFOLDER ->
-            SafFileHelper.findChildDirectoryUri(resolver, treeUri, rootDocUri, PS2SMB_DIR_NAME)
-          Ps2RootMode.DRIVE_ROOT -> rootDocUri
-        }
-
-      if (baseDocUri == null) {
-        return@withContext Ps2DriveLibrary(
-          ulEntries = emptyList(),
-          dvdIsos = emptyList(),
-          cdIsos = emptyList(),
-          autoSyncedUlCfg = false,
-          removedStaleCount = 0,
-          updatedPartCountCount = 0,
-        )
-      }
-
-      val childFiles = SafFileHelper.listChildFiles(resolver, treeUri, baseDocUri)
-      val cfgUri =
-        SafFileHelper.findChildFileUri(resolver, treeUri, baseDocUri, UL_CFG_FILE_NAME)
-      val cfgBytes = cfgUri?.let { uri -> resolver.openInputStream(uri)?.use { it.readBytes() } }
-      val parsedEntries = parseUlCfgBytes(cfgBytes)
-      val sync = reconcileUlCfgEntries(parsedEntries, childFiles.map { it.second })
-
-      if (sync.updatedUlCfg && cfgUri != null) {
-        if (sync.entries.isEmpty()) {
-          runCatching { DocumentsContract.deleteDocument(resolver, cfgUri) }
-        } else {
-          val outUri =
-            SafFileHelper.createOrReplaceDocument(
-              resolver = resolver,
-              treeUri = treeUri,
-              parentDocUri = baseDocUri,
-              fileName = UL_CFG_FILE_NAME,
-              isSplitPart = true,
-              overwriteExisting = true,
-              ignoreCase = true,
-            )
-          val bytes = encodeUlCfgEntries(sync.entries)
-          (resolver.openOutputStream(outUri, "w") ?: resolver.openOutputStream(outUri))?.use { out ->
-            out.write(bytes)
-            out.flush()
+      runCatching {
+        context.contentResolver.openInputStream(uri)?.use { stream ->
+          val pvdOffset = 16L * 2048L
+          if (!skipExact(stream, pvdOffset)) return@use null
+          val pvd = readExact(stream, 2048) ?: return@use null
+          if (pvd[0] != 0x01.toByte() ||
+            pvd[1] != 'C'.code.toByte() ||
+            pvd[2] != 'D'.code.toByte() ||
+            pvd[3] != '0'.code.toByte() ||
+            pvd[4] != '0'.code.toByte() ||
+            pvd[5] != '1'.code.toByte()
+          ) {
+            return@use null
           }
+          val rootExtentLba = readUInt32Le(pvd, 158)
+          val rootDataLen = readUInt32Le(pvd, 166).coerceIn(0L, 65_536L).toInt()
+          val currentPos = pvdOffset + 2048L
+          val rootOffset = rootExtentLba * 2048L
+          if (rootOffset >= currentPos && rootDataLen > 0 && skipExact(stream, rootOffset - currentPos)) {
+            val rootBytes = readExact(stream, rootDataLen) ?: return@use null
+            val sysLoc = findIsoFileEntry(rootBytes, "SYSTEM.CNF") ?: return@use null
+            val sysOffset = sysLoc.first * 2048L
+            val sysLen = sysLoc.second.coerceIn(1, 4096)
+            val afterRootPos = rootOffset + rootDataLen
+            val sysBytes =
+              if (sysOffset >= afterRootPos) {
+                if (skipExact(stream, sysOffset - afterRootPos)) readExact(stream, sysLen) else null
+              } else {
+                context.contentResolver.openInputStream(uri)?.use { fresh ->
+                  if (skipExact(fresh, sysOffset)) readExact(fresh, sysLen) else null
+                }
+              }
+            if (sysBytes != null) {
+              return@use parseSystemCnfGameId(String(sysBytes, Charsets.US_ASCII))
+            }
+          }
+          null
         }
-      }
-
-      val dvdDir = SafFileHelper.findChildDirectoryUri(resolver, treeUri, baseDocUri, Ps2SmbFolder.DVD.folderName)
-      val cdDir = SafFileHelper.findChildDirectoryUri(resolver, treeUri, baseDocUri, Ps2SmbFolder.CD.folderName)
-      val dvdIsos =
-        dvdDir?.let { dir ->
-          SafFileHelper.listChildFiles(resolver, treeUri, dir)
-            .map { it.second }
-            .filter { it.endsWith(".iso", ignoreCase = true) }
-            .sorted()
-        }.orEmpty()
-      val cdIsos =
-        cdDir?.let { dir ->
-          SafFileHelper.listChildFiles(resolver, treeUri, dir)
-            .map { it.second }
-            .filter { it.endsWith(".iso", ignoreCase = true) }
-            .sorted()
-        }.orEmpty()
-
-      Ps2DriveLibrary(
-        ulEntries = sync.entries,
-        dvdIsos = dvdIsos,
-        cdIsos = cdIsos,
-        autoSyncedUlCfg = sync.updatedUlCfg && cfgUri != null,
-        removedStaleCount = sync.removedStaleCount,
-        updatedPartCountCount = sync.updatedPartCountCount,
-      )
-    }
-
-  suspend fun deleteUlGameFromDrive(
-    context: Context,
-    treeUri: Uri,
-    rootMode: Ps2RootMode,
-    entry: UlCfgEntry,
-  ): Ps2DriveLibrary =
-    withContext(Dispatchers.IO) {
-      val resolver = context.contentResolver
-      val rootDocId = DocumentsContract.getTreeDocumentId(treeUri)
-      val rootDocUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, rootDocId)
-      val baseDocUri =
-        when (rootMode) {
-          Ps2RootMode.PS2SMB_SUBFOLDER ->
-            SafFileHelper.findChildDirectoryUri(resolver, treeUri, rootDocUri, PS2SMB_DIR_NAME)
-          Ps2RootMode.DRIVE_ROOT -> rootDocUri
-        } ?: return@withContext syncUlCfgWithDrive(context, treeUri, rootMode)
-
-      val childFiles = SafFileHelper.listChildFiles(resolver, treeUri, baseDocUri)
-      for ((uri, name) in childFiles) {
-        val parsed = parseUlPartFileName(name) ?: continue
-        if (parsed.first.equals(entry.crc32Hex, ignoreCase = true) &&
-          parsed.second.equals(entry.gameId, ignoreCase = true)
-        ) {
-          runCatching { DocumentsContract.deleteDocument(resolver, uri) }
-        }
-      }
-      syncUlCfgWithDrive(context, treeUri, rootMode)
+      }.getOrNull()
     }
 
   fun parseSystemCnfGameId(systemCnfText: String): String? {

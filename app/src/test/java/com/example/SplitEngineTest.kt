@@ -1,5 +1,6 @@
 package com.example
 
+import com.example.engine.Ps2SmbBuilder
 import com.example.engine.SplitNaming
 import com.example.engine.StreamSplitter
 import com.example.model.ChunkSizePreset
@@ -17,38 +18,19 @@ import org.junit.Test
 class SplitEngineTest {
 
   @Test
-  fun partFileNameFormatsCorrectly() {
+  fun partFileNameFormatsNumericSplitsCorrectly() {
     assertEquals(
-      "BLUS30443.iso.66600",
-      SplitNaming.partFileName("BLUS30443.iso", 0, SplitNamingFormat.PS3_666),
+      "archive.tar.000",
+      SplitNaming.partFileName("archive.tar", 0, SplitNamingFormat.ZERO_BASED_000),
     )
     assertEquals(
-      "BLUS30443.iso.66612",
-      SplitNaming.partFileName("BLUS30443.iso", 12, SplitNamingFormat.PS3_666),
+      "archive.tar.012",
+      SplitNaming.partFileName("archive.tar", 12, SplitNamingFormat.ZERO_BASED_000),
     )
     assertEquals(
       "archive.tar.001",
       SplitNaming.partFileName("archive.tar", 0, SplitNamingFormat.SEQUENTIAL_001),
     )
-    assertEquals(
-      "archive.tar.000",
-      SplitNaming.partFileName("archive.tar", 0, SplitNamingFormat.ZERO_BASED_000),
-    )
-  }
-
-  @Test
-  fun parseSplitPartRecognizesPs3AndNumericFormats() {
-    val ps3 = SplitNaming.parseSplitPart("USRDIR.psarc.66604")
-    assertNotNull(ps3)
-    assertEquals("USRDIR.psarc", ps3!!.baseFileName)
-    assertEquals(4, ps3.partIndex)
-    assertEquals(SplitNamingFormat.PS3_666, ps3.format)
-
-    val seq = SplitNaming.parseSplitPart("video.mkv.002")
-    assertNotNull(seq)
-    assertEquals("video.mkv", seq!!.baseFileName)
-    assertEquals(2, seq.partIndex)
-    assertEquals(SplitNamingFormat.SEQUENTIAL_001, seq.format)
   }
 
   @Test
@@ -61,20 +43,24 @@ class SplitEngineTest {
   }
 
   @Test
-  fun splitAndJoinRoundTripIsByteAndCrcExact() = runTest {
+  fun splitWithOplCustomNamesAndJoinRoundTripIsByteAndCrcExact() = runTest {
     val payload = Random(42).nextBytes(250_321)
     val chunkLimit = 64_000L
     val partBuffers = linkedMapOf<Int, ByteArrayOutputStream>()
     val partNames = mutableListOf<String>()
+    val gameTitle = "God of War II"
+    val gameId = "SCUS_974.81"
+    val crc = Ps2SmbBuilder.computeUsbaCrc32(gameTitle)
 
     val splitResult =
       StreamSplitter.splitStream(
-        sourceName = "test_game.iso",
+        sourceName = "god_of_war_2.iso",
         sourceSizeBytes = payload.size.toLong(),
         chunkSizeBytes = chunkLimit,
-        namingFormat = SplitNamingFormat.PS3_666,
+        namingFormat = SplitNamingFormat.ZERO_BASED_000,
         computeChecksum = true,
         bufferSize = 8_192,
+        customPartName = { partIdx -> Ps2SmbBuilder.ulPartFileName(gameTitle, gameId, partIdx) },
         openInput = { ByteArrayInputStream(payload) },
         openPartOutput = { index, name ->
           partNames.add(name)
@@ -84,8 +70,8 @@ class SplitEngineTest {
       )
 
     assertEquals(4, splitResult.parts.size)
-    assertEquals("test_game.iso.66600", partNames[0])
-    assertEquals("test_game.iso.66603", partNames[3])
+    assertEquals("ul.$crc.SCUS_974.81.00", partNames[0])
+    assertEquals("ul.$crc.SCUS_974.81.03", partNames[3])
     assertTrue(splitResult.byteExact)
     assertTrue(splitResult.checksumMatched)
     assertEquals(payload.size.toLong(), splitResult.totalBytesWritten)
@@ -93,7 +79,7 @@ class SplitEngineTest {
     val mergedOut = ByteArrayOutputStream()
     val joinResult =
       StreamSplitter.joinStreams(
-        outputFileName = "test_game.iso",
+        outputFileName = "god_of_war_2.iso",
         totalExpectedBytes = payload.size.toLong(),
         partNames = partNames,
         computeChecksum = true,
@@ -106,47 +92,5 @@ class SplitEngineTest {
     assertEquals(payload.size.toLong(), joinResult.totalBytesWritten)
     assertEquals(splitResult.outputCrc32Hex, joinResult.outputCrc32Hex)
     assertArrayEquals(payload, mergedOut.toByteArray())
-  }
-
-  @Test
-  fun ps3IsoNamingAndRoutingFormatsStandardNames() {
-    assertEquals(
-      "Red Dead Redemption [BLUS30418].iso",
-      com.example.engine.Ps3IsoHelper.formatPs3IsoFileName("Red_Dead_Redemption:BLUS30418.iso", "BLUS30418"),
-    )
-    assertEquals(
-      "BLUS30443.iso",
-      com.example.engine.Ps3IsoHelper.formatPs3IsoFileName("BLUS30443.iso", "BLUS30443"),
-    )
-    assertEquals(
-      "PS3ISO/GTA IV [BLUS30127].iso",
-      com.example.engine.Ps3IsoHelper.resolveOutputRelativePath(
-        displayName = "GTA_IV.iso",
-        relativePath = "GTA_IV.iso",
-        detectedTitleId = "BLUS30127",
-        usePs3IsoConvention = true,
-        destinationFolderName = "PS3_USB",
-      ),
-    )
-    assertEquals(
-      "GTA IV [BLUS30127].iso",
-      com.example.engine.Ps3IsoHelper.resolveOutputRelativePath(
-        displayName = "GTA_IV.iso",
-        relativePath = "GTA_IV.iso",
-        detectedTitleId = "BLUS30127",
-        usePs3IsoConvention = true,
-        destinationFolderName = "PS3ISO",
-      ),
-    )
-    assertEquals(
-      "BLUS30127/PS3_GAME/USRDIR/EBOOT.BIN",
-      com.example.engine.Ps3IsoHelper.resolveOutputRelativePath(
-        displayName = "EBOOT.BIN",
-        relativePath = "BLUS30127/PS3_GAME/USRDIR/EBOOT.BIN",
-        detectedTitleId = null,
-        usePs3IsoConvention = true,
-        destinationFolderName = "GAMES",
-      ),
-    )
   }
 }

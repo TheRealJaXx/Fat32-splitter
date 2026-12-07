@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,16 +12,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.CallSplit
+import androidx.compose.material.icons.rounded.AddCircle
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.FileCopy
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,13 +35,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.engine.Ps2RootMode
 import com.example.engine.Ps2SmbBuilder
 import com.example.engine.SplitNaming
 import com.example.model.TransferProgressState
@@ -56,12 +60,12 @@ fun Ps2GameSplitterCard(
   onGameIdChange: (String) -> Unit,
   onSelectMediaType: (Int) -> Unit,
   onSelectSplitMode: (Boolean) -> Unit,
-  onToggleVerifyChecksum: () -> Unit,
   onStartPs2Game: () -> Unit,
   onCancelPs2Game: () -> Unit,
   onDismissTransferState: () -> Unit,
 ) {
   val isRunning = uiState.ps2TransferState is TransferProgressState.Running
+  var showMoreGameOptions by rememberSaveable { mutableStateOf(false) }
 
   Card(
     modifier = Modifier.fillMaxWidth().testTag("ps2_game_splitter_card"),
@@ -77,12 +81,12 @@ fun Ps2GameSplitterCard(
       ) {
         Column(modifier = Modifier.weight(1f)) {
           Text(
-            text = "2. PS2 GAME SPLITTER (OPL ul.cfg • FAT32)",
+            text = "2. ADD A PS2 GAME",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
           Text(
-            text = "Split >4 GiB DVD9 ISOs into 1 GiB ul.* parts + ul.cfg, or copy <=4 GiB ISOs to CD/DVD.",
+            text = "Pick a PS2 game (.iso). Games over 4 GB split automatically.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
@@ -103,7 +107,7 @@ fun Ps2GameSplitterCard(
             )
           }
           Spacer(modifier = Modifier.width(6.dp))
-          Text(if (uiState.selectedIsoUri == null) "Pick PS2 ISO" else "Change ISO")
+          Text(if (uiState.selectedIsoUri == null) "Pick Game" else "Change")
         }
       }
 
@@ -133,23 +137,13 @@ fun Ps2GameSplitterCard(
               )
               Text(
                 text =
-                  buildString {
-                    append(SplitNaming.formatBytesHuman(uiState.selectedIsoSizeBytes))
-                    append(
-                      if (uiState.exceedsFat32SingleFile) {
-                        " • Over 4 GiB FAT32 limit (ul.cfg split required)"
-                      } else {
-                        " • Fits FAT32 single file"
-                      }
-                    )
-                    if (uiState.detectedFromSystemCnf) {
-                      append(" • SYSTEM.CNF verified")
-                    }
+                  if (uiState.exceedsFat32SingleFile) {
+                    "${SplitNaming.formatBytesHuman(uiState.selectedIsoSizeBytes)} • Over 4 GB (auto-splits for OPL)"
+                  } else {
+                    "${SplitNaming.formatBytesHuman(uiState.selectedIsoSizeBytes)} • Ready to copy"
                   },
                 style = MaterialTheme.typography.bodySmall,
-                color =
-                  if (uiState.exceedsFat32SingleFile) MaterialTheme.colorScheme.tertiary
-                  else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
             }
             if (!isRunning) {
@@ -157,89 +151,18 @@ fun Ps2GameSplitterCard(
                 onClick = onClearPs2Iso,
                 modifier = Modifier.minimumInteractiveComponentSize(),
               ) {
-                Icon(imageVector = Icons.Rounded.Close, contentDescription = "Clear selected PS2 ISO")
+                Icon(imageVector = Icons.Rounded.Close, contentDescription = "Clear selected PS2 game")
               }
             }
           }
         }
 
-        // Transfer Mode Selection: OPL ul.cfg split vs Direct CD/DVD copy
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-          val splitSelected = uiState.effectiveSplitAsUlCfg
-          OutlinedCard(
-            onClick = { if (!isRunning) onSelectSplitMode(true) },
-            enabled = !isRunning,
-            modifier = Modifier.weight(1f).testTag("ps2_mode_ul_split"),
-            shape = MaterialTheme.shapes.small,
-            colors =
-              CardDefaults.outlinedCardColors(
-                containerColor =
-                  if (splitSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                  else MaterialTheme.colorScheme.surfaceContainerLow
-              ),
-            border =
-              BorderStroke(
-                width = if (splitSelected) 1.5.dp else 1.dp,
-                color =
-                  if (splitSelected) MaterialTheme.colorScheme.primary
-                  else MaterialTheme.colorScheme.outlineVariant,
-              ),
-          ) {
-            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-              Text("OPL ul.cfg Split", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-              Text(
-                text = "${uiState.expectedUlPartCount} x 1 GiB ul.* + ul.cfg",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-              )
-            }
-          }
-
-          val copySelected = !uiState.effectiveSplitAsUlCfg
-          val copyAllowed = !uiState.exceedsFat32SingleFile && !isRunning
-          OutlinedCard(
-            onClick = { if (copyAllowed) onSelectSplitMode(false) },
-            enabled = copyAllowed,
-            modifier = Modifier.weight(1f).testTag("ps2_mode_direct_copy"),
-            shape = MaterialTheme.shapes.small,
-            colors =
-              CardDefaults.outlinedCardColors(
-                containerColor =
-                  if (copySelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                  else MaterialTheme.colorScheme.surfaceContainerLow
-              ),
-            border =
-              BorderStroke(
-                width = if (copySelected) 1.5.dp else 1.dp,
-                color =
-                  if (copySelected) MaterialTheme.colorScheme.primary
-                  else MaterialTheme.colorScheme.outlineVariant,
-              ),
-          ) {
-            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-              Text("Direct ISO Copy", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-              Text(
-                text =
-                  if (uiState.exceedsFat32SingleFile) "Disabled (>4 GiB)"
-                  else if (uiState.mediaTypeByte == Ps2SmbBuilder.PS2_MEDIA_CD) "Save intact to CD/"
-                  else "Save intact to DVD/",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-              )
-            }
-          }
-        }
-
-        // Game Title & ID fields for ul.cfg + media type selector
         OutlinedTextField(
           value = uiState.gameTitle,
           onValueChange = onGameTitleChange,
           enabled = !isRunning,
           singleLine = true,
-          label = { Text("OPL Display Title (max 31 ASCII chars)") },
+          label = { Text("Game Name") },
           modifier = Modifier.fillMaxWidth().testTag("ps2_game_title_input"),
         )
 
@@ -253,7 +176,7 @@ fun Ps2GameSplitterCard(
             onValueChange = onGameIdChange,
             enabled = !isRunning,
             singleLine = true,
-            label = { Text("Game ID (SLUS_203.12)") },
+            label = { Text("Game ID (e.g. SLUS_203.12)") },
             modifier = Modifier.weight(1f).testTag("ps2_game_id_input"),
           )
 
@@ -290,64 +213,92 @@ fun Ps2GameSplitterCard(
           }
         }
 
-        Surface(
-          modifier = Modifier.fillMaxWidth().testTag("ps2_output_preview"),
-          shape = MaterialTheme.shapes.small,
-          color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f),
-        ) {
-          Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (uiState.effectiveSplitAsUlCfg) {
-              Text(
-                text =
-                  if (uiState.expectedUlPartCount > 1) {
-                    "Output: ${uiState.previewFirstPartName} .. .${String.format("%02d", uiState.expectedUlPartCount - 1)} + ul.cfg"
-                  } else {
-                    "Output: ${uiState.previewFirstPartName} + ul.cfg"
-                  },
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-              )
-              if (uiState.rootMode == Ps2RootMode.PS2SMB_SUBFOLDER) {
-                Text(
-                  text = "Tip: OPL reads ul.cfg from USB Drive Root (/) in BDM mode; switch to Drive Root (/) above for PS2 USB sticks.",
-                  style = MaterialTheme.typography.bodySmall,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-              }
-            } else {
-              Text(
-                text = "Output: ${uiState.previewDirectIsoPath}",
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-              )
-              Text(
-                text = "Standard OPL naming (<GAME_ID>.<Title>.iso) for FAT32 drives (under 4 GiB limit).",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-              )
-            }
-          }
-        }
-
-        if (uiState.effectiveSplitAsUlCfg) {
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
+        if (!uiState.exceedsFat32SingleFile) {
+          TextButton(
+            onClick = { showMoreGameOptions = !showMoreGameOptions },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("ps2_toggle_game_options"),
           ) {
-            Checkbox(
-              checked = uiState.verifyChecksums,
-              onCheckedChange = { if (!isRunning) onToggleVerifyChecksum() },
-              enabled = !isRunning,
-            )
             Text(
-              text = "Verify CRC32 integrity during 1 GiB split",
-              style = MaterialTheme.typography.bodySmall,
+              text =
+                if (uiState.effectiveSplitAsUlCfg) "Copy Style: Split Parts (ul.cfg)"
+                else "Copy Style: Standard Single ISO",
             )
+            Spacer(modifier = Modifier.width(4.dp))
+            Icon(
+              imageVector = if (showMoreGameOptions) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+              contentDescription = null,
+            )
+          }
+
+          AnimatedVisibility(visible = showMoreGameOptions) {
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              val copySelected = !uiState.effectiveSplitAsUlCfg
+              OutlinedCard(
+                onClick = { if (!isRunning) onSelectSplitMode(false) },
+                enabled = !isRunning,
+                modifier = Modifier.weight(1f).testTag("ps2_mode_direct_copy"),
+                shape = MaterialTheme.shapes.small,
+                colors =
+                  CardDefaults.outlinedCardColors(
+                    containerColor =
+                      if (copySelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                      else MaterialTheme.colorScheme.surfaceContainerLow
+                  ),
+                border =
+                  BorderStroke(
+                    width = if (copySelected) 1.5.dp else 1.dp,
+                    color =
+                      if (copySelected) MaterialTheme.colorScheme.primary
+                      else MaterialTheme.colorScheme.outlineVariant,
+                  ),
+              ) {
+                Column(modifier = Modifier.padding(10.dp)) {
+                  Text("Standard ISO", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                  Text(
+                    text = "Saves single .iso file",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                }
+              }
+
+              val splitSelected = uiState.effectiveSplitAsUlCfg
+              OutlinedCard(
+                onClick = { if (!isRunning) onSelectSplitMode(true) },
+                enabled = !isRunning,
+                modifier = Modifier.weight(1f).testTag("ps2_mode_ul_split"),
+                shape = MaterialTheme.shapes.small,
+                colors =
+                  CardDefaults.outlinedCardColors(
+                    containerColor =
+                      if (splitSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                      else MaterialTheme.colorScheme.surfaceContainerLow
+                  ),
+                border =
+                  BorderStroke(
+                    width = if (splitSelected) 1.5.dp else 1.dp,
+                    color =
+                      if (splitSelected) MaterialTheme.colorScheme.primary
+                      else MaterialTheme.colorScheme.outlineVariant,
+                  ),
+              ) {
+                Column(modifier = Modifier.padding(10.dp)) {
+                  Text("Split (1 GB)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                  Text(
+                    text = "Uses ul.cfg parts",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                }
+              }
+            }
           }
         }
       }
 
-      // Live Progress / Completion / Error Status for PS2 Game Transfer
       when (val progress = uiState.ps2TransferState) {
         is TransferProgressState.Running -> {
           Surface(
@@ -376,11 +327,6 @@ fun Ps2GameSplitterCard(
                   Text("Cancel")
                 }
               }
-              Text(
-                text = progress.currentPartLabel,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-              )
               LinearProgressIndicator(
                 progress = { progress.overallProgress },
                 modifier = Modifier.fillMaxWidth(),
@@ -407,12 +353,7 @@ fun Ps2GameSplitterCard(
               Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary)
               Spacer(modifier = Modifier.width(8.dp))
               Text(
-                text =
-                  if (uiState.effectiveSplitAsUlCfg) {
-                    "Saved ${progress.partsCreated} ul.* part(s) + ul.cfg (${SplitNaming.formatBytesHuman(progress.totalBytesProcessed)})"
-                  } else {
-                    "Saved ${uiState.previewDirectIsoPath} (${SplitNaming.formatBytesHuman(progress.totalBytesProcessed)})"
-                  },
+                text = "Added to drive (${SplitNaming.formatBytesHuman(progress.totalBytesProcessed)})",
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.weight(1f),
               )
@@ -432,7 +373,7 @@ fun Ps2GameSplitterCard(
               modifier = Modifier.fillMaxWidth().padding(10.dp),
               verticalAlignment = Alignment.CenterVertically,
             ) {
-              Text("PS2 transfer cancelled.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+              Text("Cancelled adding game.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
               IconButton(onClick = onDismissTransferState, modifier = Modifier.minimumInteractiveComponentSize()) {
                 Icon(Icons.Rounded.Close, contentDescription = "Dismiss")
               }
@@ -464,24 +405,18 @@ fun Ps2GameSplitterCard(
       Button(
         onClick = onStartPs2Game,
         enabled = !isBusy && !isRunning && uiState.targetTreeUri != null && uiState.selectedIsoUri != null,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("ps2_split_game_button"),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).testTag("ps2_split_game_button"),
         shape = MaterialTheme.shapes.medium,
       ) {
-        Icon(
-          imageVector =
-            if (uiState.effectiveSplitAsUlCfg) Icons.AutoMirrored.Rounded.CallSplit
-            else Icons.Rounded.FileCopy,
-          contentDescription = null,
-        )
+        Icon(imageVector = Icons.Rounded.AddCircle, contentDescription = null)
         Spacer(modifier = Modifier.width(8.dp))
         Text(
           text =
             when {
-              isRunning -> "Writing PS2 Game to FAT32..."
-              uiState.targetTreeUri == null -> "Choose FAT32 Drive First"
-              uiState.selectedIsoUri == null -> "Pick a PS2 ISO Above"
-              uiState.effectiveSplitAsUlCfg -> "Split PS2 Game to ul.cfg (${uiState.expectedUlPartCount} Part${if (uiState.expectedUlPartCount == 1) "" else "s"})"
-              else -> "Copy to ${uiState.previewDirectIsoPath}"
+              isRunning -> "Adding Game to Drive..."
+              uiState.targetTreeUri == null -> "Choose USB Drive First"
+              uiState.selectedIsoUri == null -> "Pick a PS2 Game Above"
+              else -> "Add Game to Drive"
             },
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,

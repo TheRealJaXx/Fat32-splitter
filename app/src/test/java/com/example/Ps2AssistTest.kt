@@ -1,9 +1,11 @@
 package com.example
 
+import com.example.engine.Ps2ArtworkManager
 import com.example.engine.Ps2SmbBuilder
 import com.example.engine.Ps2SmbFolder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -132,5 +134,39 @@ class Ps2AssistTest {
     val reencoded = Ps2SmbBuilder.encodeUlCfgEntries(sync.entries)
     assertEquals(128, reencoded.size)
     assertEquals(3.toByte(), reencoded[0x2F])
+  }
+
+  @Test
+  fun artworkManagerBuildsOplCoverNamesUrlsAndValidatesImageHeaders() {
+    assertTrue(Ps2ArtworkManager.isDownloadableGameId("SLUS_203.12"))
+    assertFalse(Ps2ArtworkManager.isDownloadableGameId("SLUS_000.00"))
+    assertFalse(Ps2ArtworkManager.isDownloadableGameId("INVALID"))
+
+    assertEquals("SLUS-20312", Ps2ArtworkManager.toCoverRepoSerial("slus_203.12"))
+    assertEquals("SCUS-97481", Ps2ArtworkManager.toCoverRepoSerial("SCUS-97481"))
+    assertNull(Ps2ArtworkManager.toCoverRepoSerial("SLUS_000.00"))
+
+    assertEquals("SLUS_203.12_COV.jpg", Ps2ArtworkManager.oplCoverFileName("slus-20312", "jpg"))
+    assertEquals("SCUS_974.81_COV.png", Ps2ArtworkManager.oplCoverFileName("SCUS_974.81", ".PNG"))
+
+    val urls = Ps2ArtworkManager.coverUrlCandidates("SLUS_203.12")
+    assertEquals(
+      listOf(
+        "https://raw.githubusercontent.com/xlenore/ps2-covers/main/covers/default/SLUS-20312.jpg",
+        "https://raw.githubusercontent.com/xlenore/ps2-covers/main/covers/default/SLUS-20312.png",
+      ),
+      urls,
+    )
+
+    assertEquals("SLUS_203.12", Ps2ArtworkManager.parseGameIdFromArtFileName("slus_203.12_cov.JPG"))
+    assertNull(Ps2ArtworkManager.parseGameIdFromArtFileName("SLUS_203.12_BG.jpg"))
+
+    val jpegHeader = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte())
+    val pngHeader = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+    val htmlError = "<html>404</html>".encodeToByteArray()
+
+    assertEquals("jpg", Ps2ArtworkManager.detectImageExtension(jpegHeader))
+    assertEquals("png", Ps2ArtworkManager.detectImageExtension(pngHeader))
+    assertNull(Ps2ArtworkManager.detectImageExtension(htmlError))
   }
 }

@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.asStateFlow
 data class ActiveFormatJobConfig(
   val usbDevice: UsbDevice,
   val deviceTitle: String,
-  val partitionTable: PartitionTableType,
+  val partitionTable: PartitionTableType = PartitionTableType.GPT,
   val filesystem: TargetFilesystem,
   val volumeLabel: String,
   val clusterSizeBytes: Int,
@@ -26,13 +26,13 @@ object DriveFormatCoordinator {
   }
 
   /**
-   * Executes MBR or GPT partitioning + exFAT/FAT32/NTFS quick format on any BlockDevice.
+   * Executes GPT partitioning + FAT32/exFAT/NTFS quick format on any BlockDevice.
    * Extracted for full reuse across real USB OTG hardware and JVM unit tests.
    */
   suspend fun formatBlockDevice(
     device: BlockDevice,
     deviceTitle: String,
-    partitionTable: PartitionTableType = PartitionTableType.MBR,
+    partitionTable: PartitionTableType = PartitionTableType.GPT,
     filesystem: TargetFilesystem,
     volumeLabel: String,
     clusterSizeBytes: Int,
@@ -48,30 +48,14 @@ object DriveFormatCoordinator {
       }
 
     val layout =
-      when (partitionTable) {
-        PartitionTableType.MBR ->
-          MbrWriter.computeLayout(
-            totalSectors = device.totalSectors,
-            sectorSizeBytes = device.sectorSizeBytes,
-            filesystem = filesystem,
-          )
-        PartitionTableType.GPT ->
-          GptWriter.computeLayout(
-            totalSectors = device.totalSectors,
-            sectorSizeBytes = device.sectorSizeBytes,
-            filesystem = filesystem,
-          )
-      }
+      GptWriter.computeLayout(
+        totalSectors = device.totalSectors,
+        sectorSizeBytes = device.sectorSizeBytes,
+        filesystem = filesystem,
+      )
 
-    when (partitionTable) {
-      PartitionTableType.MBR ->
-        MbrWriter.writeCleanMbr(device, layout) { stage, pct ->
-          onProgress(stage, pct)
-        }
-      PartitionTableType.GPT ->
-        GptWriter.writeCleanGpt(device, layout, finalLabel) { stage, pct ->
-          onProgress(stage, pct)
-        }
+    GptWriter.writeCleanGpt(device, layout, finalLabel) { stage, pct ->
+      onProgress(stage, pct)
     }
 
     when (filesystem) {
@@ -104,13 +88,8 @@ object DriveFormatCoordinator {
     onProgress("Verifying ${partitionTable.shortLabel} & boot sector...", 0.99f)
     val verifySec0 = device.readSectors(0L, 1)
     val verifySec1 = if (device.totalSectors > 1L) device.readSectors(1L, 1) else null
-    val expectedScheme =
-      when (partitionTable) {
-        PartitionTableType.MBR -> PartitionScheme.MBR
-        PartitionTableType.GPT -> PartitionScheme.GPT
-      }
-    check(MbrWriter.inspectPartitionScheme(verifySec0, verifySec1) == expectedScheme) {
-      "Post-format verification failed: ${partitionTable.shortLabel} signature not persisted on drive"
+    check(MbrWriter.inspectPartitionScheme(verifySec0, verifySec1) == PartitionScheme.GPT) {
+      "Post-format verification failed: GPT signature not persisted on drive"
     }
 
     val verifyVbr = device.readSectors(layout.partitionStartLba, 1)
@@ -128,7 +107,7 @@ object DriveFormatCoordinator {
     val elapsed = ((System.nanoTime() / 1_000_000L) - startMs).coerceAtLeast(1L)
     return FormatJobState.Completed(
       deviceTitle = deviceTitle,
-      partitionTable = partitionTable,
+      partitionTable = PartitionTableType.GPT,
       filesystem = filesystem,
       volumeLabel = finalLabel,
       partitionStartLba = layout.partitionStartLba,
