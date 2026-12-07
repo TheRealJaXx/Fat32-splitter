@@ -70,7 +70,7 @@ fun SpecsScreen(
 
   Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
     LazyColumn(
-      modifier = Modifier.fillMaxSize().widthIn(max = 840.dp),
+      modifier = Modifier.fillMaxSize().widthIn(max = 840.dp).testTag("specs_options_list"),
       contentPadding = PaddingValues(16.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {

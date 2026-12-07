@@ -75,12 +75,15 @@ class ExampleRobolectricTest {
     // Switch to Settings tab
     composeTestRule.onNodeWithTag("nav_tab_specs").performClick()
     composeTestRule.waitForIdle()
+    val specsList = composeTestRule.onNodeWithTag("specs_options_list")
     composeTestRule.onNodeWithText("How to Set Up Your PS2 Drive").assertIsDisplayed()
+    specsList.performScrollToNode(hasTestTag("auto_art_switch"))
     composeTestRule.onNodeWithTag("auto_art_switch").assertIsDisplayed()
 
     // Back to PS2 tab
     composeTestRule.onNodeWithTag("nav_tab_ps2").performClick()
     composeTestRule.waitForIdle()
+    ps2List.performScrollToNode(hasTestTag("ps2_pick_drive_button"))
     composeTestRule.onNodeWithTag("ps2_pick_drive_button").assertIsDisplayed()
   }
 }
