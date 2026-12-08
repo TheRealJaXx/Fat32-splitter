@@ -12,10 +12,26 @@
 #   public *;
 #}
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Keep line numbers and source file info for crash stack traces
+-keepattributes SourceFile,LineNumberTable
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Google Mobile Ads (AdMob) SDK
+-keep public class com.google.android.gms.ads.** {
+   public *;
+}
+-keep public class com.google.ads.** {
+   public *;
+}
+
+# AndroidX DataStore Preferences & Protobuf lite
+-keepclassmembers class * extends androidx.datastore.preferences.protobuf.GeneratedMessageLite {
+   <fields>;
+}
+
+# Preserve Kotlin metadata annotations used by reflection/serialization helpers
+-keep class kotlin.Metadata { *; }
+
+# Suppress harmless R8 missing-class warnings for optional platform APIs
+-dontwarn com.google.errorprone.annotations.**
+-dontwarn javax.annotation.**
+-dontwarn org.codehaus.mojo.animal_sniffer.IgnoreJRERequirement

@@ -19,8 +19,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Eject
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Usb
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -40,6 +42,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.ads.InterstitialAdStatus
 import com.example.engine.Ps2DriveGame
 import com.example.engine.Ps2RootMode
 import com.example.ui.Ps2UiState
@@ -51,6 +54,7 @@ import com.example.ui.theme.PsTheme
 @Composable
 fun Ps2AssistScreen(
   uiState: Ps2UiState,
+  adStatus: InterstitialAdStatus = InterstitialAdStatus.IDLE,
   onPickFat32Drive: () -> Unit,
   onOpenFormatTab: () -> Unit,
   onSelectRootMode: (Ps2RootMode) -> Unit,
@@ -71,6 +75,10 @@ fun Ps2AssistScreen(
   onCancelPs2Game: () -> Unit,
   onDismissPs2TransferState: () -> Unit,
   onDismissStatus: () -> Unit,
+  onOpenTutorial: () -> Unit = {},
+  onSafelyEjectDrive: () -> Unit = {},
+  onOpenStorageSettings: () -> Unit = {},
+  onDismissEjectDialog: () -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   val isBusy = uiState.isBuilding || uiState.isInspecting
@@ -139,6 +147,21 @@ fun Ps2AssistScreen(
               style = MaterialTheme.typography.bodyMedium,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Spacer(modifier = Modifier.height(10.dp))
+            OutlinedButton(
+              onClick = onOpenTutorial,
+              enabled = !isBusy,
+              shape = MaterialTheme.shapes.small,
+              modifier = Modifier.heightIn(min = 48.dp).testTag("ps2_tutorial_button"),
+            ) {
+              Icon(
+                imageVector = Icons.Rounded.MenuBook,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+              )
+              Spacer(modifier = Modifier.width(6.dp))
+              Text("How to Use (Tutorial)")
+            }
           }
         }
       }
@@ -294,6 +317,23 @@ fun Ps2AssistScreen(
                 }
               }
             }
+
+            if (uiState.targetTreeUri != null) {
+              OutlinedButton(
+                onClick = onSafelyEjectDrive,
+                enabled = !isBusy && !uiState.isDownloadingAllArt,
+                shape = MaterialTheme.shapes.small,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("ps2_eject_drive_button"),
+              ) {
+                Icon(
+                  imageVector = Icons.Rounded.Eject,
+                  contentDescription = null,
+                  modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Safely Eject Drive")
+              }
+            }
           }
         }
       }
@@ -301,6 +341,7 @@ fun Ps2AssistScreen(
       item(key = "ps2_game_splitter") {
         Ps2GameSplitterCard(
           uiState = uiState,
+          adStatus = adStatus,
           isBusy = isBusy,
           onPickPs2Iso = onPickPs2Iso,
           onClearPs2Iso = onClearPs2Iso,
@@ -337,6 +378,14 @@ fun Ps2AssistScreen(
         game = gameToDelete,
         onConfirm = onConfirmDeleteGame,
         onDismiss = onDismissDeleteDialog,
+      )
+    }
+
+    uiState.ejectedDriveLabel?.let { driveLabel ->
+      PsSafeEjectDialog(
+        driveLabel = driveLabel,
+        onOpenStorageSettings = onOpenStorageSettings,
+        onDismiss = onDismissEjectDialog,
       )
     }
   }

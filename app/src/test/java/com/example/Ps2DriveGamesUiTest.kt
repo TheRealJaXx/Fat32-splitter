@@ -1,15 +1,20 @@
 package com.example
 
 import android.net.Uri
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.example.engine.Ps2DriveGame
 import com.example.engine.Ps2DriveLibrary
 import com.example.engine.Ps2GameSource
@@ -17,6 +22,7 @@ import com.example.engine.Ps2SmbBuilder
 import com.example.engine.UlCfgEntry
 import com.example.ui.screens.Ps2DeleteGameDialog
 import com.example.ui.screens.Ps2DriveGamesCard
+import com.example.ui.screens.PsSafeEjectDialog
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -75,18 +81,20 @@ class Ps2DriveGamesUiTest {
 
     composeTestRule.setContent {
       MaterialTheme {
-        Ps2DriveGamesCard(
-          library = library,
-          autoDownloadArtwork = true,
-          downloadingArtGameIds = emptySet(),
-          isDownloadingAllArt = false,
-          isBusy = false,
-          onRefresh = {},
-          onToggleAutoDownloadArtwork = {},
-          onDownloadAllArtwork = {},
-          onDownloadSingleArtwork = {},
-          onRequestDeleteGame = { pendingDelete = it },
-        )
+        Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+          Ps2DriveGamesCard(
+            library = library,
+            autoDownloadArtwork = true,
+            downloadingArtGameIds = emptySet(),
+            isDownloadingAllArt = false,
+            isBusy = false,
+            onRefresh = {},
+            onToggleAutoDownloadArtwork = {},
+            onDownloadAllArtwork = {},
+            onDownloadSingleArtwork = {},
+            onRequestDeleteGame = { pendingDelete = it },
+          )
+        }
         pendingDelete?.let { target ->
           Ps2DeleteGameDialog(
             game = target,
@@ -101,14 +109,14 @@ class Ps2DriveGamesUiTest {
     }
 
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithText("God of War II").assertIsDisplayed()
-    composeTestRule.onNodeWithText("ICO").assertIsDisplayed()
+    composeTestRule.onNodeWithText("God of War II").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithText("ICO").performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithText("Split ul.*").assertDoesNotExist()
     composeTestRule.onNodeWithText("Direct copy").assertDoesNotExist()
-    composeTestRule.onNodeWithTag("ps2_download_art_SCUS_974.81").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("ps2_download_art_SCUS_974.81").performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithTag("ps2_download_art_SCUS_971.13").assertDoesNotExist()
 
-    composeTestRule.onNodeWithTag("ps2_delete_game_SCUS_974.81").performClick()
+    composeTestRule.onNodeWithTag("ps2_delete_game_SCUS_974.81").performScrollTo().performClick()
     composeTestRule.waitForIdle()
 
     composeTestRule.onNodeWithTag("ps2_delete_confirm_dialog").assertIsDisplayed()
@@ -117,5 +125,33 @@ class Ps2DriveGamesUiTest {
     composeTestRule.onNodeWithTag("ps2_confirm_delete_button").performClick()
     composeTestRule.waitForIdle()
     assertTrue(confirmedDeletedGame?.gameId == "SCUS_974.81")
+  }
+
+  @Test
+  fun safeEjectDialogDisplaysDriveLabelAndTriggersStorageAndDoneCallbacks() {
+    var openedStorage = false
+    var dismissed = false
+
+    composeTestRule.setContent {
+      MaterialTheme {
+        PsSafeEjectDialog(
+          driveLabel = "PS2USB (USB Root)",
+          onOpenStorageSettings = { openedStorage = true },
+          onDismiss = { dismissed = true },
+        )
+      }
+    }
+
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("ps2_eject_dialog").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Safe to Eject Drive").assertIsDisplayed()
+    composeTestRule.onNodeWithText("PS2USB (USB Root)").assertIsDisplayed()
+
+    composeTestRule.onNodeWithTag("ps2_open_storage_settings_button").performClick()
+    composeTestRule.onNodeWithTag("ps2_eject_done_button").performClick()
+    composeTestRule.waitForIdle()
+
+    assertTrue(openedStorage)
+    assertTrue(dismissed)
   }
 }

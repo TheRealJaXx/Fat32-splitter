@@ -374,6 +374,46 @@ class FormatViewModel(application: Application) : AndroidViewModel(application) 
     }
   }
 
+  fun safelyEjectSelectedDrive() {
+    val state = uiState.value
+    if (state.isFormatting) {
+      _events.tryEmit("Wait for formatting to finish before ejecting.")
+      return
+    }
+    val drive = state.selectedDrive
+    if (drive == null) {
+      _events.tryEmit("No USB drive selected to eject.")
+      return
+    }
+    val app = getApplication<Application>()
+    val usbManager = app.getSystemService(Context.USB_SERVICE) as? UsbManager ?: return
+    val usbDevice = usbManager.deviceList.values.firstOrNull { it.deviceId == drive.deviceId }
+    if (usbDevice == null) {
+      _events.tryEmit("USB drive is already disconnected.")
+      refreshDevices()
+      return
+    }
+    if (!usbManager.hasPermission(usbDevice)) {
+      _events.tryEmit("No USB lock held by Open2Loader. Use Android Storage to eject safely.")
+      return
+    }
+
+    viewModelScope.launch {
+      try {
+        UsbScsiBlockDevice.open(app, usbDevice).use { blockDev ->
+          blockDev.safeEject()
+        }
+        _drives.value =
+          _drives.value.map { d ->
+            if (d.deviceId == drive.deviceId) d.copy(probed = false) else d
+          }
+        _events.tryEmit("Flushed cache and safely parked ${drive.displayTitle}. Safe to unplug.")
+      } catch (t: Throwable) {
+        _events.tryEmit("Safe eject check complete; use Android Storage if mounted (${t.message ?: "detached"}).".trim())
+      }
+    }
+  }
+
   companion object {
     const val ACTION_USB_PERMISSION = "com.example.USB_HOST_PERMISSION"
   }

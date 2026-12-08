@@ -21,18 +21,24 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.layout.size
+import com.example.R
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,6 +65,8 @@ fun SpecsScreen(
   onToggleVerifyChecksum: (Boolean) -> Unit,
   onToggleAutoDownloadArtwork: (Boolean) -> Unit,
   onSelectThemeMode: (ThemeMode) -> Unit,
+  onOpenTutorial: () -> Unit = {},
+  onOpenUserAgreement: () -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   val settings = uiState.settings
@@ -115,6 +123,16 @@ fun SpecsScreen(
               title = "3. Add PS2 Games (PS2 Tab)",
               body = "Pick your .iso game files and tap Add Game to Drive. Games over 4 GB split automatically and covers download into ART/.",
             )
+            Spacer(modifier = Modifier.height(4.dp))
+            OutlinedButton(
+              onClick = onOpenTutorial,
+              shape = MaterialTheme.shapes.small,
+              modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("specs_tutorial_button"),
+            ) {
+              Icon(imageVector = Icons.Rounded.MenuBook, contentDescription = null, modifier = Modifier.size(16.dp))
+              Spacer(modifier = Modifier.width(6.dp))
+              Text("Launch Interactive Tutorial")
+            }
           }
         }
       }
@@ -272,6 +290,37 @@ fun SpecsScreen(
                   color = MaterialTheme.colorScheme.primary,
                 )
               }
+            }
+          }
+        }
+      }
+
+      item(key = "legal_agreement") {
+        Card(
+          modifier = Modifier.fillMaxWidth().psBevelFrame(cornerRadius = 6.dp).testTag("specs_agreement_card"),
+          shape = MaterialTheme.shapes.medium,
+          colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.88f)),
+          border = null,
+        ) {
+          Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              Icon(imageVector = Icons.Rounded.Gavel, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
+              Text(stringResource(R.string.user_agreement_title), style = MaterialTheme.typography.titleMedium)
+            }
+            Text(
+              text = stringResource(R.string.user_agreement_liability),
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedButton(
+              onClick = onOpenUserAgreement,
+              shape = MaterialTheme.shapes.small,
+              modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("specs_view_agreement_button"),
+            ) {
+              Text("View User Agreement & Notice")
             }
           }
         }

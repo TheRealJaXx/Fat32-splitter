@@ -42,9 +42,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.R
+import com.example.ads.InterstitialAdStatus
 import com.example.engine.Ps2SmbBuilder
 import com.example.engine.SplitNaming
 import com.example.model.TransferProgressState
@@ -65,6 +68,7 @@ fun Ps2GameSplitterCard(
   onStartPs2Game: () -> Unit,
   onCancelPs2Game: () -> Unit,
   onDismissTransferState: () -> Unit,
+  adStatus: InterstitialAdStatus = InterstitialAdStatus.IDLE,
 ) {
   val isRunning = uiState.ps2TransferState is TransferProgressState.Running
   var showMoreGameOptions by rememberSaveable { mutableStateOf(false) }
@@ -339,6 +343,17 @@ fun Ps2GameSplitterCard(
                   Text("Cancel")
                 }
               }
+              Surface(
+                color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.72f),
+                shape = MaterialTheme.shapes.extraSmall,
+              ) {
+                Text(
+                  text = stringResource(R.string.ps2_copy_bg_badge),
+                  style = MaterialTheme.typography.labelSmall,
+                  color = MaterialTheme.colorScheme.onTertiaryContainer,
+                  modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+              }
               LinearProgressIndicator(
                 progress = { progress.overallProgress },
                 modifier = Modifier.fillMaxWidth(),
@@ -418,6 +433,15 @@ fun Ps2GameSplitterCard(
           }
         }
         TransferProgressState.Idle -> Unit
+      }
+
+      if (adStatus != InterstitialAdStatus.FAILED) {
+        Text(
+          text = stringResource(R.string.ps2_copy_ad_hint),
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.testTag("ps2_copy_ad_hint"),
+        )
       }
 
       Button(

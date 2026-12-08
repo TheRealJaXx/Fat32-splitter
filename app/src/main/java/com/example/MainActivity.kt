@@ -1,8 +1,10 @@
 package com.example
 
 import android.Manifest
+import android.app.Activity
 import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
@@ -49,7 +51,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -59,6 +63,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.ads.AdMobInterstitialManager
+import com.example.ads.TransferAdCoordinator
 import com.example.model.AppTab
 import com.example.model.ThemeMode
 import androidx.compose.foundation.BorderStroke
@@ -76,6 +82,12 @@ import com.example.ui.components.PsMemoryCardGlyph
 import com.example.ui.screens.FormatScreen
 import com.example.ui.screens.Ps2AssistScreen
 import com.example.ui.screens.SpecsScreen
+import android.provider.Settings
+import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material3.IconButton
+import com.example.ui.screens.PsStartupSplashScreen
+import com.example.ui.screens.PsTutorialDialog
+import com.example.ui.screens.PsUserAgreementDialog
 import com.example.ui.theme.Open2LoaderTheme
 import com.example.ui.theme.PsTheme
 
@@ -101,6 +113,8 @@ fun Ps2AssistApp(
   val ps2UiState by ps2ViewModel.uiState.collectAsStateWithLifecycle()
   val context = LocalContext.current
   val snackbarHostState = remember { SnackbarHostState() }
+  val adManager = remember { AdMobInterstitialManager() }
+  val adStatus by adManager.status.collectAsStateWithLifecycle()
 
   val darkTheme =
     when (uiState.settings.themeMode) {
@@ -108,6 +122,10 @@ fun Ps2AssistApp(
       ThemeMode.DARK -> true
       ThemeMode.LIGHT -> false
     }
+
+  LaunchedEffect(context) {
+    adManager.initializeAndPreload(context)
+  }
 
   LaunchedEffect(Unit) {
     formatViewModel.events.collect { msg ->
@@ -183,262 +201,352 @@ fun Ps2AssistApp(
       ps2ViewModel.checkPs2Files(uris)
     }
 
+  var pendingAdAfterPermission by remember { mutableStateOf(false) }
+
   val notificationPermLauncher =
     rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { _ ->
-      // Foreground service runs regardless, notification shown if granted
+      if (pendingAdAfterPermission) {
+        pendingAdAfterPermission = false
+        context.findActivity()?.let { activity ->
+          adManager.showIfReady(activity)
+        }
+      }
     }
 
-  fun requestNotificationsIfNeeded() {
+  fun requestNotificationsIfNeeded(): Boolean {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
       val granted =
         ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
           PackageManager.PERMISSION_GRANTED
       if (!granted) {
         notificationPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        return true
       }
     }
+    return false
   }
 
   Open2LoaderTheme(darkTheme = darkTheme) {
     val console = PsTheme.console
     PsMemoryCardBackdrop(modifier = Modifier.fillMaxSize()) {
-      BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val useRail = maxWidth >= 700.dp
+      if (!uiState.splashDismissed) {
+        PsStartupSplashScreen(onContinue = viewModel::dismissSplash)
+      } else {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+          val useRail = maxWidth >= 700.dp
 
-        Scaffold(
-          modifier = Modifier.fillMaxSize(),
-          containerColor = Color.Transparent,
-          contentWindowInsets = WindowInsets.safeDrawing,
-          snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-          topBar = {
-            Column {
-              CenterAlignedTopAppBar(
-                title = {
-                  Row(verticalAlignment = Alignment.CenterVertically) {
-                    PsMemoryCardGlyph(
-                      tint = MaterialTheme.colorScheme.primary,
-                      ledColor = console.memoryLed,
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                      text = stringResource(R.string.app_name),
-                      style = MaterialTheme.typography.titleLarge,
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Surface(
-                      color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
-                      shape = MaterialTheme.shapes.extraSmall,
-                      border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
-                    ) {
+          Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = Color.Transparent,
+            contentWindowInsets = WindowInsets.safeDrawing,
+            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+            topBar = {
+              Column {
+                CenterAlignedTopAppBar(
+                  title = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                      PsMemoryCardGlyph(
+                        tint = MaterialTheme.colorScheme.primary,
+                        ledColor = console.memoryLed,
+                      )
+                      Spacer(modifier = Modifier.width(8.dp))
                       Text(
-                        text =
-                          when (uiState.activeTab) {
-                            AppTab.PS2 -> "GAMES"
-                            AppTab.FORMAT -> "DRIVE SETUP"
-                            AppTab.SPECS -> "SETTINGS"
-                          },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        text = stringResource(R.string.app_name),
+                        style = MaterialTheme.typography.titleLarge,
+                      )
+                      Spacer(modifier = Modifier.width(8.dp))
+                      Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
+                        shape = MaterialTheme.shapes.extraSmall,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
+                      ) {
+                        Text(
+                          text =
+                            when (uiState.activeTab) {
+                              AppTab.PS2 -> "GAMES"
+                              AppTab.FORMAT -> "DRIVE SETUP"
+                              AppTab.SPECS -> "SETTINGS"
+                            },
+                          style = MaterialTheme.typography.labelSmall,
+                          color = MaterialTheme.colorScheme.onPrimaryContainer,
+                          modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
+                      }
+                      Spacer(modifier = Modifier.width(8.dp))
+                      PsControllerSymbolsRow(symbolSize = 10.dp, spacing = 4.dp)
+                    }
+                  },
+                  actions = {
+                    IconButton(
+                      onClick = viewModel::openTutorial,
+                      modifier = Modifier.testTag("topbar_tutorial_button"),
+                    ) {
+                      Icon(
+                        imageVector = Icons.Rounded.MenuBook,
+                        contentDescription = stringResource(R.string.action_tutorial),
                       )
                     }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    PsControllerSymbolsRow(symbolSize = 10.dp, spacing = 4.dp)
-                  }
-                },
-                colors =
-                  TopAppBarDefaults.centerAlignedTopAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.9f),
-                    titleContentColor = MaterialTheme.colorScheme.onSurface,
-                  ),
-              )
-              HorizontalDivider(
-                thickness = 1.dp,
-                color = console.bevelHighlight.copy(alpha = if (console.isDark) 0.28f else 0.75f),
-              )
-            }
-          },
-          bottomBar = {
-            if (!useRail) {
-              Column {
+                  },
+                  colors =
+                    TopAppBarDefaults.centerAlignedTopAppBarColors(
+                      containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.9f),
+                      titleContentColor = MaterialTheme.colorScheme.onSurface,
+                    ),
+                )
                 HorizontalDivider(
                   thickness = 1.dp,
-                  color = console.bevelHighlight.copy(alpha = if (console.isDark) 0.30f else 0.8f),
+                  color = console.bevelHighlight.copy(alpha = if (console.isDark) 0.28f else 0.75f),
                 )
-                NavigationBar(
-                  containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.95f),
-                  tonalElevation = 0.dp,
+              }
+            },
+            bottomBar = {
+              if (!useRail) {
+                Column {
+                  HorizontalDivider(
+                    thickness = 1.dp,
+                    color = console.bevelHighlight.copy(alpha = if (console.isDark) 0.30f else 0.8f),
+                  )
+                  NavigationBar(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.95f),
+                    tonalElevation = 0.dp,
+                  ) {
+                    val navColors =
+                      NavigationBarItemDefaults.colors(
+                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                        indicatorColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
+                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                      )
+                    NavigationBarItem(
+                      selected = uiState.activeTab == AppTab.PS2,
+                      onClick = { viewModel.selectTab(AppTab.PS2) },
+                      icon = {
+                        Icon(Icons.Rounded.SportsEsports, contentDescription = "Open2Loader PS2 games")
+                      },
+                      label = { Text(stringResource(R.string.tab_ps2)) },
+                      colors = navColors,
+                      modifier = Modifier.testTag("nav_tab_ps2"),
+                    )
+                    NavigationBarItem(
+                      selected = uiState.activeTab == AppTab.FORMAT,
+                      onClick = { viewModel.selectTab(AppTab.FORMAT) },
+                      icon = {
+                        Icon(Icons.Rounded.Usb, contentDescription = "Format drive and OPL folders")
+                      },
+                      label = { Text(stringResource(R.string.tab_format)) },
+                      colors = navColors,
+                      modifier = Modifier.testTag("nav_tab_format"),
+                    )
+                    NavigationBarItem(
+                      selected = uiState.activeTab == AppTab.SPECS,
+                      onClick = { viewModel.selectTab(AppTab.SPECS) },
+                      icon = {
+                        Icon(Icons.Rounded.Settings, contentDescription = "Settings and guide")
+                      },
+                      label = { Text(stringResource(R.string.tab_tools)) },
+                      colors = navColors,
+                      modifier = Modifier.testTag("nav_tab_specs"),
+                    )
+                  }
+                }
+              }
+            },
+          ) { innerPadding ->
+            Row(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+              if (useRail) {
+                NavigationRail(
+                  modifier = Modifier.fillMaxHeight(),
+                  containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.94f),
                 ) {
-                  val navColors =
-                    NavigationBarItemDefaults.colors(
+                  val railColors =
+                    NavigationRailItemDefaults.colors(
                       selectedIconColor = MaterialTheme.colorScheme.primary,
                       selectedTextColor = MaterialTheme.colorScheme.primary,
                       indicatorColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
                       unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                       unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                  NavigationBarItem(
+                  NavigationRailItem(
                     selected = uiState.activeTab == AppTab.PS2,
                     onClick = { viewModel.selectTab(AppTab.PS2) },
                     icon = {
                       Icon(Icons.Rounded.SportsEsports, contentDescription = "Open2Loader PS2 games")
                     },
                     label = { Text(stringResource(R.string.tab_ps2)) },
-                    colors = navColors,
-                    modifier = Modifier.testTag("nav_tab_ps2"),
+                    colors = railColors,
+                    modifier = Modifier.testTag("rail_tab_ps2"),
                   )
-                  NavigationBarItem(
+                  NavigationRailItem(
                     selected = uiState.activeTab == AppTab.FORMAT,
                     onClick = { viewModel.selectTab(AppTab.FORMAT) },
                     icon = {
                       Icon(Icons.Rounded.Usb, contentDescription = "Format drive and OPL folders")
                     },
                     label = { Text(stringResource(R.string.tab_format)) },
-                    colors = navColors,
-                    modifier = Modifier.testTag("nav_tab_format"),
+                    colors = railColors,
+                    modifier = Modifier.testTag("rail_tab_format"),
                   )
-                  NavigationBarItem(
+                  NavigationRailItem(
                     selected = uiState.activeTab == AppTab.SPECS,
                     onClick = { viewModel.selectTab(AppTab.SPECS) },
                     icon = {
                       Icon(Icons.Rounded.Settings, contentDescription = "Settings and guide")
                     },
                     label = { Text(stringResource(R.string.tab_tools)) },
-                    colors = navColors,
-                    modifier = Modifier.testTag("nav_tab_specs"),
+                    colors = railColors,
+                    modifier = Modifier.testTag("rail_tab_specs"),
                   )
                 }
               }
-            }
-          },
-        ) { innerPadding ->
-        Row(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-          if (useRail) {
-            NavigationRail(
-              modifier = Modifier.fillMaxHeight(),
-              containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.94f),
-            ) {
-              val railColors =
-                NavigationRailItemDefaults.colors(
-                  selectedIconColor = MaterialTheme.colorScheme.primary,
-                  selectedTextColor = MaterialTheme.colorScheme.primary,
-                  indicatorColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
-                  unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                  unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-              NavigationRailItem(
-                selected = uiState.activeTab == AppTab.PS2,
-                onClick = { viewModel.selectTab(AppTab.PS2) },
-                icon = {
-                  Icon(Icons.Rounded.SportsEsports, contentDescription = "Open2Loader PS2 games")
-                },
-                label = { Text(stringResource(R.string.tab_ps2)) },
-                colors = railColors,
-                modifier = Modifier.testTag("rail_tab_ps2"),
-              )
-              NavigationRailItem(
-                selected = uiState.activeTab == AppTab.FORMAT,
-                onClick = { viewModel.selectTab(AppTab.FORMAT) },
-                icon = {
-                  Icon(Icons.Rounded.Usb, contentDescription = "Format drive and OPL folders")
-                },
-                label = { Text(stringResource(R.string.tab_format)) },
-                colors = railColors,
-                modifier = Modifier.testTag("rail_tab_format"),
-              )
-              NavigationRailItem(
-                selected = uiState.activeTab == AppTab.SPECS,
-                onClick = { viewModel.selectTab(AppTab.SPECS) },
-                icon = {
-                  Icon(Icons.Rounded.Settings, contentDescription = "Settings and guide")
-                },
-                label = { Text(stringResource(R.string.tab_tools)) },
-                colors = railColors,
-                modifier = Modifier.testTag("rail_tab_specs"),
-              )
-            }
-          }
 
-          Box(modifier = Modifier.weight(1f).fillMaxSize()) {
-            when (uiState.activeTab) {
-              AppTab.PS2 ->
-                Ps2AssistScreen(
-                  uiState = ps2UiState,
-                  onPickFat32Drive = { ps2DriveLauncher.launch(null) },
-                  onOpenFormatTab = {
-                    formatViewModel.presetGptFat32()
-                    viewModel.selectTab(AppTab.FORMAT)
-                  },
-                  onSelectRootMode = ps2ViewModel::selectRootMode,
-                  onRefreshDriveLibrary = ps2ViewModel::refreshDriveLibrary,
-                  onToggleAutoDownloadArtwork = ps2ViewModel::toggleAutoDownloadArtwork,
-                  onDownloadAllArtwork = ps2ViewModel::downloadMissingArtwork,
-                  onDownloadSingleArtwork = ps2ViewModel::downloadArtworkForGame,
-                  onRequestDeleteGame = ps2ViewModel::requestDeleteGame,
-                  onConfirmDeleteGame = ps2ViewModel::confirmDeleteGame,
-                  onDismissDeleteDialog = ps2ViewModel::dismissDeleteDialog,
-                  onPickPs2Iso = { ps2GameIsoLauncher.launch(arrayOf("*/*")) },
-                  onClearPs2Iso = ps2ViewModel::clearSelectedIso,
-                  onGameTitleChange = ps2ViewModel::updateGameTitle,
-                  onGameIdChange = ps2ViewModel::updateGameId,
-                  onSelectMediaType = ps2ViewModel::selectMediaType,
-                  onSelectSplitMode = ps2ViewModel::setSplitAsUlCfg,
-                  onStartPs2Game = {
-                    requestNotificationsIfNeeded()
-                    ps2ViewModel.startPs2GameJob()
-                  },
-                  onCancelPs2Game = ps2ViewModel::cancelPs2GameJob,
-                  onDismissPs2TransferState = ps2ViewModel::dismissPs2TransferState,
-                  onDismissStatus = ps2ViewModel::dismissStatus,
-                )
+              Box(modifier = Modifier.weight(1f).fillMaxSize()) {
+                when (uiState.activeTab) {
+                  AppTab.PS2 ->
+                    Ps2AssistScreen(
+                      uiState = ps2UiState,
+                      adStatus = adStatus,
+                      onPickFat32Drive = { ps2DriveLauncher.launch(null) },
+                      onOpenFormatTab = {
+                        formatViewModel.presetGptFat32()
+                        viewModel.selectTab(AppTab.FORMAT)
+                      },
+                      onSelectRootMode = ps2ViewModel::selectRootMode,
+                      onRefreshDriveLibrary = ps2ViewModel::refreshDriveLibrary,
+                      onToggleAutoDownloadArtwork = ps2ViewModel::toggleAutoDownloadArtwork,
+                      onDownloadAllArtwork = ps2ViewModel::downloadMissingArtwork,
+                      onDownloadSingleArtwork = ps2ViewModel::downloadArtworkForGame,
+                      onRequestDeleteGame = ps2ViewModel::requestDeleteGame,
+                      onConfirmDeleteGame = ps2ViewModel::confirmDeleteGame,
+                      onDismissDeleteDialog = ps2ViewModel::dismissDeleteDialog,
+                      onPickPs2Iso = { ps2GameIsoLauncher.launch(arrayOf("*/*")) },
+                      onClearPs2Iso = ps2ViewModel::clearSelectedIso,
+                      onGameTitleChange = ps2ViewModel::updateGameTitle,
+                      onGameIdChange = ps2ViewModel::updateGameId,
+                      onSelectMediaType = ps2ViewModel::selectMediaType,
+                      onSelectSplitMode = ps2ViewModel::setSplitAsUlCfg,
+                      onStartPs2Game = {
+                        val launchedPermissionPrompt = requestNotificationsIfNeeded()
+                        TransferAdCoordinator.launchTransferWithAd(
+                          startBackgroundTransfer = { ps2ViewModel.startPs2GameJob() },
+                          tryShowPreloadedAd = {
+                            if (launchedPermissionPrompt) {
+                              pendingAdAfterPermission = true
+                              false
+                            } else {
+                              context.findActivity()?.let { activity ->
+                                adManager.showIfReady(activity)
+                              } ?: false
+                            }
+                          },
+                        )
+                      },
+                      onCancelPs2Game = ps2ViewModel::cancelPs2GameJob,
+                      onDismissPs2TransferState = ps2ViewModel::dismissPs2TransferState,
+                      onDismissStatus = ps2ViewModel::dismissStatus,
+                      onOpenTutorial = viewModel::openTutorial,
+                      onSafelyEjectDrive = ps2ViewModel::safelyEjectDrive,
+                      onOpenStorageSettings = { openAndroidStorageSettings(context) },
+                      onDismissEjectDialog = ps2ViewModel::dismissEjectDialog,
+                    )
 
-              AppTab.FORMAT ->
-                FormatScreen(
-                  uiState = formatUiState,
-                  ps2UiState = ps2UiState,
-                  onRefreshDevices = formatViewModel::refreshDevices,
-                  onSelectDrive = formatViewModel::selectDrive,
-                  onRequestPermission = formatViewModel::requestUsbPermission,
-                  onProbeDrive = formatViewModel::probeDrive,
-                  onFormatForOpl = formatViewModel::formatDriveForOpl,
-                  onToggleAdvancedOptions = formatViewModel::toggleAdvancedOptions,
-                  onSelectFilesystem = formatViewModel::selectFilesystem,
-                  onVolumeLabelChange = formatViewModel::updateVolumeLabel,
-                  onSelectClusterSize = formatViewModel::selectClusterSize,
-                  onRequestFormat = formatViewModel::openConfirmDialog,
-                  onUpdateConfirmTypedText = formatViewModel::updateConfirmTypedText,
-                  onConfirmFormat = {
-                    requestNotificationsIfNeeded()
-                    formatViewModel.executeConfirmedFormat()
-                  },
-                  onDismissConfirmDialog = formatViewModel::dismissConfirmDialog,
-                  onDismissJobState = formatViewModel::dismissJobState,
-                  onTestSafWriteAccess = { verifySafWriteLauncher.launch(null) },
-                  onDismissSafCheckResult = formatViewModel::dismissSafCheckResult,
-                  onPickMountedDrive = { ps2DriveLauncher.launch(null) },
-                  onSelectRootMode = ps2ViewModel::selectRootMode,
-                  onToggleFolder = ps2ViewModel::toggleFolder,
-                  onSelectDefaults = ps2ViewModel::selectDefaultFolders,
-                  onSelectAll = ps2ViewModel::selectAllFolders,
-                  onBuildFolders = ps2ViewModel::buildFolders,
-                  onDismissBuildStatus = ps2ViewModel::dismissStatus,
-                  onPickFilesToCheck = { ps2CheckFilesLauncher.launch(arrayOf("*/*")) },
-                  onClearCheckedFiles = ps2ViewModel::clearCheckedFiles,
-                )
+                  AppTab.FORMAT ->
+                    FormatScreen(
+                      uiState = formatUiState,
+                      ps2UiState = ps2UiState,
+                      onRefreshDevices = formatViewModel::refreshDevices,
+                      onSelectDrive = formatViewModel::selectDrive,
+                      onRequestPermission = formatViewModel::requestUsbPermission,
+                      onProbeDrive = formatViewModel::probeDrive,
+                      onFormatForOpl = formatViewModel::formatDriveForOpl,
+                      onToggleAdvancedOptions = formatViewModel::toggleAdvancedOptions,
+                      onSelectFilesystem = formatViewModel::selectFilesystem,
+                      onVolumeLabelChange = formatViewModel::updateVolumeLabel,
+                      onSelectClusterSize = formatViewModel::selectClusterSize,
+                      onRequestFormat = formatViewModel::openConfirmDialog,
+                      onUpdateConfirmTypedText = formatViewModel::updateConfirmTypedText,
+                      onConfirmFormat = {
+                        requestNotificationsIfNeeded()
+                        formatViewModel.executeConfirmedFormat()
+                      },
+                      onDismissConfirmDialog = formatViewModel::dismissConfirmDialog,
+                      onDismissJobState = formatViewModel::dismissJobState,
+                      onTestSafWriteAccess = { verifySafWriteLauncher.launch(null) },
+                      onDismissSafCheckResult = formatViewModel::dismissSafCheckResult,
+                      onPickMountedDrive = { ps2DriveLauncher.launch(null) },
+                      onSelectRootMode = ps2ViewModel::selectRootMode,
+                      onToggleFolder = ps2ViewModel::toggleFolder,
+                      onSelectDefaults = ps2ViewModel::selectDefaultFolders,
+                      onSelectAll = ps2ViewModel::selectAllFolders,
+                      onBuildFolders = ps2ViewModel::buildFolders,
+                      onDismissBuildStatus = ps2ViewModel::dismissStatus,
+                      onPickFilesToCheck = { ps2CheckFilesLauncher.launch(arrayOf("*/*")) },
+                      onClearCheckedFiles = ps2ViewModel::clearCheckedFiles,
+                      onSafelyEjectUsb = formatViewModel::safelyEjectSelectedDrive,
+                    )
 
-              AppTab.SPECS ->
-                SpecsScreen(
-                  uiState = uiState,
-                  onToggleOverwrite = viewModel::toggleOverwriteExisting,
-                  onToggleVerifyChecksum = viewModel::toggleVerifyChecksums,
-                  onToggleAutoDownloadArtwork = viewModel::toggleAutoDownloadArtwork,
-                  onSelectThemeMode = viewModel::selectThemeMode,
-                )
+                  AppTab.SPECS ->
+                    SpecsScreen(
+                      uiState = uiState,
+                      onToggleOverwrite = viewModel::toggleOverwriteExisting,
+                      onToggleVerifyChecksum = viewModel::toggleVerifyChecksums,
+                      onToggleAutoDownloadArtwork = viewModel::toggleAutoDownloadArtwork,
+                      onSelectThemeMode = viewModel::selectThemeMode,
+                      onOpenTutorial = viewModel::openTutorial,
+                      onOpenUserAgreement = viewModel::openAgreementViewer,
+                    )
+                }
+              }
             }
           }
         }
+
+        if (uiState.settingsLoaded && !uiState.settings.acceptedUserAgreement) {
+          PsUserAgreementDialog(
+            isFirstLaunchGate = true,
+            onAccept = viewModel::acceptUserAgreement,
+            onDeclineOrClose = { context.findActivity()?.finish() },
+          )
+        }
       }
-    }
+
+      if (uiState.showTutorial) {
+        PsTutorialDialog(
+          onDismiss = viewModel::closeTutorial,
+          onNavigateToTab = viewModel::selectTab,
+        )
+      }
+
+      if (uiState.showAgreementViewer) {
+        PsUserAgreementDialog(
+          isFirstLaunchGate = false,
+          onAccept = viewModel::closeAgreementViewer,
+          onDeclineOrClose = viewModel::closeAgreementViewer,
+        )
+      }
     }
   }
 }
+
+private fun openAndroidStorageSettings(context: Context) {
+  val openedInternal =
+    runCatching {
+      context.startActivity(
+        Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      )
+    }.isSuccess
+  if (!openedInternal) {
+    runCatching {
+      context.startActivity(
+        Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      )
+    }
+  }
+}
+
+private tailrec fun Context.findActivity(): Activity? =
+  when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+  }

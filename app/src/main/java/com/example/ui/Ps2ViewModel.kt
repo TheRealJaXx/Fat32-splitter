@@ -1,6 +1,7 @@
 package com.example.ui
 
 import android.app.Application
+import android.content.Intent
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -59,6 +60,7 @@ data class Ps2UiState(
   val downloadingArtGameIds: Set<String> = emptySet(),
   val isDownloadingAllArt: Boolean = false,
   val pendingDeleteGame: Ps2DriveGame? = null,
+  val ejectedDriveLabel: String? = null,
 ) {
   val effectiveTargetLabel: String?
     get() =
@@ -550,5 +552,46 @@ class Ps2ViewModel(application: Application) : AndroidViewModel(application) {
 
   fun dismissStatus() {
     _uiState.update { it.copy(lastBuildSummary = null, buildError = null) }
+  }
+
+  fun safelyEjectDrive() {
+    val state = _uiState.value
+    val uri = state.targetTreeUri ?: return
+    if (
+      state.isBuilding ||
+        state.isInspecting ||
+        state.isDownloadingAllArt ||
+        state.ps2TransferState is TransferProgressState.Running
+    ) {
+      _events.tryEmit("Wait for the active transfer or artwork download to finish before ejecting.")
+      return
+    }
+
+    val app = getApplication<Application>()
+    val label = state.effectiveTargetLabel ?: state.targetDisplayName ?: "USB Drive"
+    runCatching {
+      app.contentResolver.releasePersistableUriPermission(
+        uri,
+        Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+      )
+    }
+    attemptedAutoArtGameIds.clear()
+    _uiState.update {
+      it.copy(
+        targetTreeUri = null,
+        targetDisplayName = null,
+        existingUpperFolderNames = emptySet(),
+        hasPs2SmbDir = false,
+        driveLibrary = null,
+        lastBuildSummary = null,
+        pendingDeleteGame = null,
+        ejectedDriveLabel = label,
+      )
+    }
+    _events.tryEmit("Released Open2Loader access to $label")
+  }
+
+  fun dismissEjectDialog() {
+    _uiState.update { it.copy(ejectedDriveLabel = null) }
   }
 }

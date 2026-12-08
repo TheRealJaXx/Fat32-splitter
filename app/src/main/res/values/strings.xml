@@ -7,4 +7,16 @@
     <string name="action_cancel">Cancel</string>
     <string name="notification_channel_name">PS2 Transfer &amp; Drive Prep</string>
     <string name="notification_channel_desc">Shows live progress while transferring PS2 games, artwork, or formatting USB drives</string>
+    <!-- Official Google AdMob Test IDs. Replace with your AdMob App & Interstitial Unit IDs before Play Store release. -->
+    <string name="admob_app_id">ca-app-pub-3940256099942544~3347511713</string>
+    <string name="admob_interstitial_unit_id">ca-app-pub-3940256099942544/1033173712</string>
+    <string name="ps2_copy_ad_hint">Watch a short ad while your files copy in the background</string>
+    <string name="ps2_copy_bg_badge">FILES COPYING IN BACKGROUND</string>
+    <string name="splash_not_for_sale_title">NOT FOR SALE — FREE RELEASE</string>
+    <string name="splash_not_for_sale_body">This app is completely free and not for sale. If anyone charged you for the installation of this application, they have done so illegally. Only trust releases of this application from trusted stores, as we cannot guarantee that the application is safe if downloaded from non-reputable websites.</string>
+    <string name="user_agreement_title">End User Agreement</string>
+    <string name="user_agreement_liability">The use of this app is at your own risk. The developer takes no liability for any damage or loss of data in any form, manner, or way.</string>
+    <string name="user_agreement_details">USB drive formatting permanently erases every partition and file on the selected storage device. Always back up important data before formatting, splitting ISOs, or modifying OPL files, and only install Open2Loader from trusted official app stores.</string>
+    <string name="action_safely_eject">Safely Eject</string>
+    <string name="action_tutorial">Tutorial</string>
 </resources>

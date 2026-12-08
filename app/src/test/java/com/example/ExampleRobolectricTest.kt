@@ -4,9 +4,11 @@ import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
@@ -30,60 +32,93 @@ class ExampleRobolectricTest {
   }
 
   @Test
-  fun navigationSeparatesGamesUnderPs2AndFoldersWithOplFormatUnderFormat() {
+  fun startupSplashUserAgreementTutorialAndSimplifiedPs2FormatNavigationWorkEndToEnd() {
     composeTestRule.waitForIdle()
-    // Primary PS2 tab focuses purely on games
+
+    // 1. Not-for-sale & trusted-stores startup splash notice
+    composeTestRule.onNodeWithTag("startup_splash_screen").assertIsDisplayed()
+    composeTestRule.onNodeWithText("NOT FOR SALE — FREE RELEASE").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("splash_continue_button").performClick()
+
+    // 2. First-launch User Agreement with risk & no-liability terms
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule.onAllNodesWithTag("accept_user_agreement_button").fetchSemanticsNodes().isNotEmpty()
+    }
+    composeTestRule.onNodeWithTag("user_agreement_dialog").assertIsDisplayed()
+    composeTestRule
+      .onNodeWithText(
+        "The use of this app is at your own risk. The developer takes no liability for any damage or loss of data in any form, manner, or way."
+      )
+      .assertIsDisplayed()
+    composeTestRule.onNodeWithTag("accept_user_agreement_button").performClick()
+    composeTestRule.waitForIdle()
+
+    // 3. Interactive tutorial dialog accessible from TopAppBar
+    composeTestRule.onNodeWithTag("topbar_tutorial_button").performClick()
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("ps2_tutorial_dialog").assertIsDisplayed()
+    composeTestRule.onNodeWithText("1. Format USB Drive for OPL").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("tutorial_next_button").performClick()
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithText("2. Replug & Create OPL Folders").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("tutorial_back_button").performClick()
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("tutorial_close_button").performClick()
+    composeTestRule.waitForIdle()
+
+    // 4. Primary PS2 tab focuses purely on games
     composeTestRule.onNodeWithText("Open2Loader Games").assertIsDisplayed()
     val ps2List = composeTestRule.onNodeWithTag("ps2_options_list")
     ps2List.performScrollToNode(hasTestTag("ps2_game_splitter_card"))
-    composeTestRule.onNodeWithTag("ps2_pick_iso_button").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("ps2_split_game_button").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("ps2_pick_iso_button").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("ps2_split_game_button").performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithTag("opl_folders_card").assertDoesNotExist()
 
-    // Switch to Format tab via Setup Drive button
+    // 5. Switch to Format tab via Setup Drive button
     ps2List.performScrollToNode(hasTestTag("ps2_format_fat32_button"))
-    composeTestRule.onNodeWithTag("ps2_format_fat32_button").performClick()
+    composeTestRule.onNodeWithTag("ps2_format_fat32_button").performScrollTo().performClick()
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithText("Prepare Your USB Drive").assertIsDisplayed()
 
     val formatList = composeTestRule.onNodeWithTag("format_options_list")
     formatList.performScrollToNode(hasTestTag("format_for_opl_button"))
-    composeTestRule.onNodeWithText("Format Drive for OPL (Recommended)").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Format Drive for OPL (Recommended)").performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithTag("partition_table_mbr").assertDoesNotExist()
 
     // Expand advanced format options to verify GPT + FAT32 / exFAT / NTFS
     formatList.performScrollToNode(hasTestTag("toggle_advanced_format_button"))
-    composeTestRule.onNodeWithTag("toggle_advanced_format_button").performClick()
+    composeTestRule.onNodeWithTag("toggle_advanced_format_button").performScrollTo().performClick()
     composeTestRule.waitForIdle()
     formatList.performScrollToNode(hasTestTag("fs_option_exfat"))
-    composeTestRule.onNodeWithTag("fs_option_exfat").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("fs_option_exfat").performScrollTo().assertIsDisplayed()
     formatList.performScrollToNode(hasTestTag("fs_option_fat32"))
-    composeTestRule.onNodeWithTag("fs_option_fat32").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("fs_option_fat32").performScrollTo().assertIsDisplayed()
     formatList.performScrollToNode(hasTestTag("fs_option_ntfs"))
-    composeTestRule.onNodeWithTag("fs_option_ntfs").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("fs_option_ntfs").performScrollTo().assertIsDisplayed()
 
     // Verify OPL Folders & Drive Prep live under Format
     formatList.performScrollToNode(hasTestTag("opl_folders_card"))
-    formatList.performScrollToNode(hasTestTag("ps2_build_folders_button"))
-    composeTestRule.onNodeWithTag("ps2_build_folders_button").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("ps2_build_folders_button").performScrollTo().assertIsDisplayed()
     formatList.performScrollToNode(hasTestTag("toggle_customize_folders_button"))
-    composeTestRule.onNodeWithTag("toggle_customize_folders_button").performClick()
+    composeTestRule.onNodeWithTag("toggle_customize_folders_button").performScrollTo().performClick()
     composeTestRule.waitForIdle()
     formatList.performScrollToNode(hasTestTag("ps2_folder_DVD"))
-    composeTestRule.onNodeWithTag("ps2_folder_DVD").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("ps2_folder_DVD").performScrollTo().assertIsDisplayed()
 
-    // Switch to Settings tab
+    // 6. Switch to Settings tab and verify User Agreement & Tutorial card are present
     composeTestRule.onNodeWithTag("nav_tab_specs").performClick()
     composeTestRule.waitForIdle()
     val specsList = composeTestRule.onNodeWithTag("specs_options_list")
     composeTestRule.onNodeWithText("How to Set Up Your PS2 Drive").assertIsDisplayed()
+    specsList.performScrollToNode(hasTestTag("specs_view_agreement_button"))
+    composeTestRule.onNodeWithTag("specs_view_agreement_button").performScrollTo().assertIsDisplayed()
     specsList.performScrollToNode(hasTestTag("auto_art_switch"))
-    composeTestRule.onNodeWithTag("auto_art_switch").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("auto_art_switch").performScrollTo().assertIsDisplayed()
 
-    // Back to PS2 tab
+    // 7. Back to PS2 tab
     composeTestRule.onNodeWithTag("nav_tab_ps2").performClick()
     composeTestRule.waitForIdle()
     ps2List.performScrollToNode(hasTestTag("ps2_pick_drive_button"))
-    composeTestRule.onNodeWithTag("ps2_pick_drive_button").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("ps2_pick_drive_button").performScrollTo().assertIsDisplayed()
   }
 }

@@ -98,4 +98,5 @@ data class UserSettings(
   val overwriteExisting: Boolean = true,
   val autoDownloadArtwork: Boolean = true,
   val themeMode: ThemeMode = ThemeMode.DARK,
+  val acceptedUserAgreement: Boolean = false,
 )

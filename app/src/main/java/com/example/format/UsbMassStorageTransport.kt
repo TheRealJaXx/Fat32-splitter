@@ -92,6 +92,18 @@ class UsbScsiBlockDevice private constructor(
       Unit
     }
 
+  /**
+   * Flushes USB drive write caches and issues SCSI START STOP UNIT (Load/Eject = 1, Start = 0)
+   * to safely park and spin down raw-accessed USB Mass Storage hardware before unplugging.
+   */
+  suspend fun safeEject() =
+    withContext(Dispatchers.IO) {
+      syncCache()
+      val stopUnitCdb = byteArrayOf(0x1B, 0x00, 0x00, 0x00, 0x02, 0x00)
+      runCatching { executeCommand(stopUnitCdb, dataOut = null, expectedInLength = 0) }
+      Unit
+    }
+
   override fun close() {
     runCatching { connection.releaseInterface(usbInterface) }
     runCatching { connection.close() }

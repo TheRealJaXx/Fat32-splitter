@@ -21,6 +21,7 @@ class SettingsRepository(private val context: Context) {
     val OVERWRITE_EXISTING = booleanPreferencesKey("overwrite_existing")
     val AUTO_DOWNLOAD_ARTWORK = booleanPreferencesKey("auto_download_artwork")
     val THEME_MODE = stringPreferencesKey("theme_mode")
+    val ACCEPTED_USER_AGREEMENT = booleanPreferencesKey("accepted_user_agreement")
   }
 
   val settingsFlow: Flow<UserSettings> =
@@ -32,6 +33,7 @@ class SettingsRepository(private val context: Context) {
         themeMode =
           runCatching { ThemeMode.valueOf(prefs[Keys.THEME_MODE] ?: ThemeMode.DARK.name) }
             .getOrDefault(ThemeMode.DARK),
+        acceptedUserAgreement = prefs[Keys.ACCEPTED_USER_AGREEMENT] ?: false,
       )
     }
 
@@ -49,5 +51,9 @@ class SettingsRepository(private val context: Context) {
 
   suspend fun updateThemeMode(mode: ThemeMode) {
     context.settingsDataStore.edit { it[Keys.THEME_MODE] = mode.name }
+  }
+
+  suspend fun updateAcceptedUserAgreement(accepted: Boolean) {
+    context.settingsDataStore.edit { it[Keys.ACCEPTED_USER_AGREEMENT] = accepted }
   }
 }

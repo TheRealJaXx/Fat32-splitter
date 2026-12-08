@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.material.icons.rounded.Eject
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
@@ -107,6 +108,7 @@ fun FormatScreen(
   onDismissBuildStatus: () -> Unit,
   onPickFilesToCheck: () -> Unit,
   onClearCheckedFiles: () -> Unit,
+  onSafelyEjectUsb: () -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   val isBusy = uiState.isFormatting
@@ -323,6 +325,19 @@ fun FormatScreen(
                     style = MaterialTheme.typography.labelLarge,
                   )
                 }
+              }
+            }
+
+            if (selectedDrive != null) {
+              OutlinedButton(
+                onClick = onSafelyEjectUsb,
+                enabled = !isBusy,
+                shape = MaterialTheme.shapes.small,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("format_eject_usb_button"),
+              ) {
+                Icon(imageVector = Icons.Rounded.Eject, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Safely Eject USB")
               }
             }
           }

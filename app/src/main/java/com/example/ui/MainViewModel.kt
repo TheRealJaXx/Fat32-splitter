@@ -11,24 +11,42 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 data class MainUiState(
   val activeTab: AppTab = AppTab.PS2,
   val settings: UserSettings = UserSettings(),
+  val settingsLoaded: Boolean = false,
+  val splashDismissed: Boolean = false,
+  val showTutorial: Boolean = false,
+  val showAgreementViewer: Boolean = false,
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
   private val settingsRepo = SettingsRepository(application)
   private val _activeTab = MutableStateFlow(AppTab.PS2)
+  private val _splashDismissed = MutableStateFlow(false)
+  private val _showTutorial = MutableStateFlow(false)
+  private val _showAgreementViewer = MutableStateFlow(false)
 
   val uiState: StateFlow<MainUiState> =
-    combine(_activeTab, settingsRepo.settingsFlow) { tab, settings ->
+    combine(
+      _activeTab,
+      settingsRepo.settingsFlow.map<UserSettings, UserSettings?> { it },
+      _splashDismissed,
+      _showTutorial,
+      _showAgreementViewer,
+    ) { tab, loadedSettings, splashDismissed, showTutorial, showAgreementViewer ->
       MainUiState(
         activeTab = tab,
-        settings = settings,
+        settings = loadedSettings ?: UserSettings(),
+        settingsLoaded = loadedSettings != null,
+        splashDismissed = splashDismissed,
+        showTutorial = showTutorial,
+        showAgreementViewer = showAgreementViewer,
       )
     }.stateIn(
       scope = viewModelScope,
@@ -38,6 +56,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
   fun selectTab(tab: AppTab) {
     _activeTab.value = tab
+  }
+
+  fun dismissSplash() {
+    _splashDismissed.value = true
+  }
+
+  fun acceptUserAgreement() {
+    viewModelScope.launch {
+      settingsRepo.updateAcceptedUserAgreement(true)
+    }
+  }
+
+  fun openTutorial() {
+    _showTutorial.value = true
+  }
+
+  fun closeTutorial() {
+    _showTutorial.value = false
+  }
+
+  fun openAgreementViewer() {
+    _showAgreementViewer.value = true
+  }
+
+  fun closeAgreementViewer() {
+    _showAgreementViewer.value = false
   }
 
   fun toggleVerifyChecksums(enabled: Boolean) {
