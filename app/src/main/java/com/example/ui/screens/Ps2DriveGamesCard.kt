@@ -2,7 +2,6 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,6 +52,10 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.engine.Ps2DriveGame
 import com.example.engine.Ps2DriveLibrary
+import com.example.ui.components.PsBiosSectionHeader
+import com.example.ui.components.PsMemorySlotBadge
+import com.example.ui.components.psBevelFrame
+import com.example.ui.theme.PsTheme
 
 @Composable
 fun Ps2DriveGamesCard(
@@ -69,45 +72,53 @@ fun Ps2DriveGamesCard(
   modifier: Modifier = Modifier,
 ) {
   Card(
-    modifier = modifier.fillMaxWidth().testTag("ps2_drive_library_card"),
-    shape = MaterialTheme.shapes.medium,
-    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    modifier =
+      modifier
+        .fillMaxWidth()
+        .psBevelFrame(cornerRadius = 6.dp)
+        .testTag("ps2_drive_library_card"),
+    shape = RoundedCornerShape(6.dp),
+    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.90f)),
+    border = null,
   ) {
     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+      PsBiosSectionHeader(
+        title = "DRIVE GAMES (${library.games.size})",
+        trailingBadge = "MEMORY CARD USB",
+        ledActive = library.games.isNotEmpty(),
+      )
+
       Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        Column(modifier = Modifier.weight(1f)) {
-          Text(
-            text = "DRIVE GAMES (${library.games.size})",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-          Text(
-            text =
-              if (library.games.isEmpty()) "No PS2 games detected on drive yet"
-              else "${library.games.size} game(s) detected on drive",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.primary,
-          )
-        }
+        Text(
+          text =
+            if (library.games.isEmpty()) "No PS2 games detected on drive yet"
+            else "${library.games.size} game(s) saved in memory blocks",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.weight(1f),
+        )
         IconButton(
           onClick = onRefresh,
           enabled = !isBusy && !isDownloadingAllArt,
           modifier = Modifier.minimumInteractiveComponentSize().testTag("ps2_sync_library_button"),
         ) {
-          Icon(imageVector = Icons.Rounded.Refresh, contentDescription = "Scan drive games and artwork")
+          Icon(
+            imageVector = Icons.Rounded.Refresh,
+            contentDescription = "Scan drive games and artwork",
+            tint = MaterialTheme.colorScheme.primary,
+          )
         }
       }
 
       // Auto-download toggle + manual batch download button
       Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.small,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = Modifier.fillMaxWidth().psBevelFrame(cornerRadius = 4.dp),
+        shape = RoundedCornerShape(4.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.85f),
       ) {
         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
           Row(
@@ -123,7 +134,7 @@ fun Ps2DriveGamesCard(
               Icon(
                 imageVector = Icons.Rounded.AutoAwesome,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = PsTheme.console.memoryLed,
                 modifier = Modifier.size(18.dp),
               )
               Column {
@@ -150,6 +161,7 @@ fun Ps2DriveGamesCard(
             OutlinedButton(
               onClick = onDownloadAllArtwork,
               enabled = !isBusy && !isDownloadingAllArt,
+              shape = RoundedCornerShape(4.dp),
               modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("ps2_download_all_art_button"),
             ) {
               if (isDownloadingAllArt) {
@@ -174,9 +186,10 @@ fun Ps2DriveGamesCard(
 
       if (library.games.isNotEmpty()) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-          library.games.forEach { game ->
+          library.games.forEachIndexed { index, game ->
             val isArtLoading = game.id in downloadingArtGameIds
             Ps2DriveGameRow(
+              slotIndex = index,
               game = game,
               isArtLoading = isArtLoading,
               isBusy = isBusy,
@@ -192,6 +205,7 @@ fun Ps2DriveGamesCard(
 
 @Composable
 private fun Ps2DriveGameRow(
+  slotIndex: Int,
   game: Ps2DriveGame,
   isArtLoading: Boolean,
   isBusy: Boolean,
@@ -199,10 +213,13 @@ private fun Ps2DriveGameRow(
   onDeleteClick: () -> Unit,
 ) {
   Surface(
-    modifier = Modifier.fillMaxWidth().testTag("ps2_game_row_${game.gameId}"),
-    shape = MaterialTheme.shapes.small,
-    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+    modifier =
+      Modifier
+        .fillMaxWidth()
+        .psBevelFrame(cornerRadius = 5.dp)
+        .testTag("ps2_game_row_${game.gameId}"),
+    shape = RoundedCornerShape(5.dp),
+    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
   ) {
     Row(
       modifier = Modifier.fillMaxWidth().padding(10.dp),
@@ -220,6 +237,10 @@ private fun Ps2DriveGameRow(
         modifier = Modifier.weight(1f),
         verticalArrangement = Arrangement.spacedBy(4.dp),
       ) {
+        PsMemorySlotBadge(
+          slotIndex = slotIndex,
+          hasArtwork = game.hasArtwork,
+        )
         Text(
           text = game.displayTitle,
           style = MaterialTheme.typography.titleSmall,
@@ -230,7 +251,7 @@ private fun Ps2DriveGameRow(
         Text(
           text = game.gameId,
           style = MaterialTheme.typography.labelSmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          color = MaterialTheme.colorScheme.primary,
         )
       }
 
@@ -271,14 +292,14 @@ fun Ps2BoxArtImage(
   height: Dp,
   modifier: Modifier = Modifier,
 ) {
-  val shape = RoundedCornerShape(8.dp)
+  val shape = RoundedCornerShape(4.dp)
   Box(
     modifier =
       modifier
         .size(width = width, height = height)
         .clip(shape)
         .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape),
+        .psBevelFrame(cornerRadius = 4.dp, bevelWidth = 1.5.dp),
     contentAlignment = Alignment.Center,
   ) {
     when {
@@ -302,7 +323,7 @@ fun Ps2BoxArtImage(
           Icon(
             imageVector = Icons.Rounded.SportsEsports,
             contentDescription = "${game.displayTitle} box art placeholder",
-            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.75f),
+            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
             modifier = Modifier.size(if (width >= 90.dp) 38.dp else 22.dp),
           )
           if (width >= 90.dp) {
@@ -330,7 +351,9 @@ fun Ps2DeleteGameDialog(
 ) {
   AlertDialog(
     onDismissRequest = onDismiss,
-    modifier = Modifier.testTag("ps2_delete_confirm_dialog"),
+    shape = RoundedCornerShape(6.dp),
+    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+    modifier = Modifier.psBevelFrame(cornerRadius = 6.dp).testTag("ps2_delete_confirm_dialog"),
     icon = {
       Icon(
         imageVector = Icons.Rounded.DeleteForever,
@@ -368,6 +391,8 @@ fun Ps2DeleteGameDialog(
     confirmButton = {
       Button(
         onClick = onConfirm,
+        shape = RoundedCornerShape(4.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.7f)),
         colors =
           ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.error,
@@ -381,6 +406,7 @@ fun Ps2DeleteGameDialog(
     dismissButton = {
       TextButton(
         onClick = onDismiss,
+        shape = RoundedCornerShape(4.dp),
         modifier = Modifier.heightIn(min = 48.dp).testTag("ps2_cancel_delete_button"),
       ) {
         Text("Cancel")

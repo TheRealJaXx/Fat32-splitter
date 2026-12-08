@@ -48,6 +48,9 @@ import com.example.engine.Ps2SmbBuilder
 import com.example.engine.SplitNaming
 import com.example.model.ThemeMode
 import com.example.ui.MainUiState
+import com.example.ui.components.PsBiosSectionHeader
+import com.example.ui.components.PsControllerSymbolsRow
+import com.example.ui.components.psBevelFrame
 
 @Composable
 fun SpecsScreen(
@@ -76,22 +79,29 @@ fun SpecsScreen(
     ) {
       item(key = "quick_start") {
         Surface(
-          modifier = Modifier.fillMaxWidth(),
+          modifier = Modifier.fillMaxWidth().psBevelFrame(cornerRadius = 6.dp, highlighted = true),
           shape = MaterialTheme.shapes.medium,
-          color = MaterialTheme.colorScheme.surfaceContainerLow,
-          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+          color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.90f),
         ) {
           Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
+              modifier = Modifier.fillMaxWidth(),
               verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(8.dp),
+              horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-              Icon(
-                imageVector = Icons.Rounded.Info,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-              )
-              Text("How to Set Up Your PS2 Drive", style = MaterialTheme.typography.titleMedium)
+              Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.weight(1f),
+              ) {
+                Icon(
+                  imageVector = Icons.Rounded.Info,
+                  contentDescription = null,
+                  tint = MaterialTheme.colorScheme.primary,
+                )
+                Text("How to Set Up Your PS2 Drive", style = MaterialTheme.typography.titleMedium)
+              }
+              PsControllerSymbolsRow(symbolSize = 11.dp, spacing = 4.dp)
             }
             GuideBullet(
               title = "1. Format Drive for OPL (Format Tab)",
@@ -111,12 +121,16 @@ fun SpecsScreen(
 
       item(key = "preferences") {
         Card(
-          modifier = Modifier.fillMaxWidth(),
+          modifier = Modifier.fillMaxWidth().psBevelFrame(cornerRadius = 6.dp),
           shape = MaterialTheme.shapes.medium,
-          colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+          colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.88f)),
+          border = null,
         ) {
           Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            PsBiosSectionHeader(
+              title = "SYSTEM CONFIGURATION",
+              trailingBadge = "MEMORY CARD",
+            )
             Text("Settings", style = MaterialTheme.typography.titleMedium)
 
             Row(
@@ -204,10 +218,10 @@ fun SpecsScreen(
 
       item(key = "calculator") {
         Card(
-          modifier = Modifier.fillMaxWidth(),
+          modifier = Modifier.fillMaxWidth().psBevelFrame(cornerRadius = 6.dp),
           shape = MaterialTheme.shapes.medium,
-          colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+          colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.88f)),
+          border = null,
         ) {
           Column(modifier = Modifier.padding(12.dp)) {
             TextButton(

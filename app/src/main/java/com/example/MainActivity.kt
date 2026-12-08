@@ -61,13 +61,23 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.model.AppTab
 import com.example.model.ThemeMode
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.ui.graphics.Color
 import com.example.ui.FormatViewModel
 import com.example.ui.MainViewModel
 import com.example.ui.Ps2ViewModel
+import com.example.ui.components.PsControllerSymbolsRow
+import com.example.ui.components.PsMemoryCardBackdrop
+import com.example.ui.components.PsMemoryCardGlyph
 import com.example.ui.screens.FormatScreen
 import com.example.ui.screens.Ps2AssistScreen
 import com.example.ui.screens.SpecsScreen
-import com.example.ui.theme.Split666Theme
+import com.example.ui.theme.Open2LoaderTheme
+import com.example.ui.theme.PsTheme
 
 class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -189,91 +199,133 @@ fun Ps2AssistApp(
     }
   }
 
-  Split666Theme(darkTheme = darkTheme) {
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-      val useRail = maxWidth >= 700.dp
+  Open2LoaderTheme(darkTheme = darkTheme) {
+    val console = PsTheme.console
+    PsMemoryCardBackdrop(modifier = Modifier.fillMaxSize()) {
+      BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val useRail = maxWidth >= 700.dp
 
-      Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        contentWindowInsets = WindowInsets.safeDrawing,
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-        topBar = {
-          CenterAlignedTopAppBar(
-            title = {
-              Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                  text = stringResource(R.string.app_name),
-                  style = MaterialTheme.typography.titleLarge,
+        Scaffold(
+          modifier = Modifier.fillMaxSize(),
+          containerColor = Color.Transparent,
+          contentWindowInsets = WindowInsets.safeDrawing,
+          snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+          topBar = {
+            Column {
+              CenterAlignedTopAppBar(
+                title = {
+                  Row(verticalAlignment = Alignment.CenterVertically) {
+                    PsMemoryCardGlyph(
+                      tint = MaterialTheme.colorScheme.primary,
+                      ledColor = console.memoryLed,
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                      text = stringResource(R.string.app_name),
+                      style = MaterialTheme.typography.titleLarge,
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Surface(
+                      color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
+                      shape = MaterialTheme.shapes.extraSmall,
+                      border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
+                    ) {
+                      Text(
+                        text =
+                          when (uiState.activeTab) {
+                            AppTab.PS2 -> "GAMES"
+                            AppTab.FORMAT -> "DRIVE SETUP"
+                            AppTab.SPECS -> "SETTINGS"
+                          },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                      )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    PsControllerSymbolsRow(symbolSize = 10.dp, spacing = 4.dp)
+                  }
+                },
+                colors =
+                  TopAppBarDefaults.centerAlignedTopAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.9f),
+                    titleContentColor = MaterialTheme.colorScheme.onSurface,
+                  ),
+              )
+              HorizontalDivider(
+                thickness = 1.dp,
+                color = console.bevelHighlight.copy(alpha = if (console.isDark) 0.28f else 0.75f),
+              )
+            }
+          },
+          bottomBar = {
+            if (!useRail) {
+              Column {
+                HorizontalDivider(
+                  thickness = 1.dp,
+                  color = console.bevelHighlight.copy(alpha = if (console.isDark) 0.30f else 0.8f),
                 )
-                Spacer(modifier = Modifier.width(8.dp))
-                Surface(
-                  color = MaterialTheme.colorScheme.primaryContainer,
-                  shape = MaterialTheme.shapes.extraSmall,
+                NavigationBar(
+                  containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.95f),
+                  tonalElevation = 0.dp,
                 ) {
-                  Text(
-                    text =
-                      when (uiState.activeTab) {
-                        AppTab.PS2 -> "GAMES"
-                        AppTab.FORMAT -> "DRIVE SETUP"
-                        AppTab.SPECS -> "SETTINGS"
-                      },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                  val navColors =
+                    NavigationBarItemDefaults.colors(
+                      selectedIconColor = MaterialTheme.colorScheme.primary,
+                      selectedTextColor = MaterialTheme.colorScheme.primary,
+                      indicatorColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
+                      unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                      unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                  NavigationBarItem(
+                    selected = uiState.activeTab == AppTab.PS2,
+                    onClick = { viewModel.selectTab(AppTab.PS2) },
+                    icon = {
+                      Icon(Icons.Rounded.SportsEsports, contentDescription = "Open2Loader PS2 games")
+                    },
+                    label = { Text(stringResource(R.string.tab_ps2)) },
+                    colors = navColors,
+                    modifier = Modifier.testTag("nav_tab_ps2"),
+                  )
+                  NavigationBarItem(
+                    selected = uiState.activeTab == AppTab.FORMAT,
+                    onClick = { viewModel.selectTab(AppTab.FORMAT) },
+                    icon = {
+                      Icon(Icons.Rounded.Usb, contentDescription = "Format drive and OPL folders")
+                    },
+                    label = { Text(stringResource(R.string.tab_format)) },
+                    colors = navColors,
+                    modifier = Modifier.testTag("nav_tab_format"),
+                  )
+                  NavigationBarItem(
+                    selected = uiState.activeTab == AppTab.SPECS,
+                    onClick = { viewModel.selectTab(AppTab.SPECS) },
+                    icon = {
+                      Icon(Icons.Rounded.Settings, contentDescription = "Settings and guide")
+                    },
+                    label = { Text(stringResource(R.string.tab_tools)) },
+                    colors = navColors,
+                    modifier = Modifier.testTag("nav_tab_specs"),
                   )
                 }
               }
-            },
-            colors =
-              TopAppBarDefaults.centerAlignedTopAppBarColors(
-                containerColor = MaterialTheme.colorScheme.background,
-                titleContentColor = MaterialTheme.colorScheme.onBackground,
-              ),
-          )
-        },
-        bottomBar = {
-          if (!useRail) {
-            NavigationBar(
-              containerColor = MaterialTheme.colorScheme.surface,
-              tonalElevation = 3.dp,
-            ) {
-              NavigationBarItem(
-                selected = uiState.activeTab == AppTab.PS2,
-                onClick = { viewModel.selectTab(AppTab.PS2) },
-                icon = {
-                  Icon(Icons.Rounded.SportsEsports, contentDescription = "Open2Loader PS2 games")
-                },
-                label = { Text(stringResource(R.string.tab_ps2)) },
-                modifier = Modifier.testTag("nav_tab_ps2"),
-              )
-              NavigationBarItem(
-                selected = uiState.activeTab == AppTab.FORMAT,
-                onClick = { viewModel.selectTab(AppTab.FORMAT) },
-                icon = {
-                  Icon(Icons.Rounded.Usb, contentDescription = "Format drive and OPL folders")
-                },
-                label = { Text(stringResource(R.string.tab_format)) },
-                modifier = Modifier.testTag("nav_tab_format"),
-              )
-              NavigationBarItem(
-                selected = uiState.activeTab == AppTab.SPECS,
-                onClick = { viewModel.selectTab(AppTab.SPECS) },
-                icon = {
-                  Icon(Icons.Rounded.Settings, contentDescription = "Settings and guide")
-                },
-                label = { Text(stringResource(R.string.tab_tools)) },
-                modifier = Modifier.testTag("nav_tab_specs"),
-              )
             }
-          }
-        },
-      ) { innerPadding ->
+          },
+        ) { innerPadding ->
         Row(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
           if (useRail) {
             NavigationRail(
               modifier = Modifier.fillMaxHeight(),
-              containerColor = MaterialTheme.colorScheme.surface,
+              containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.94f),
             ) {
+              val railColors =
+                NavigationRailItemDefaults.colors(
+                  selectedIconColor = MaterialTheme.colorScheme.primary,
+                  selectedTextColor = MaterialTheme.colorScheme.primary,
+                  indicatorColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
+                  unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                  unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
               NavigationRailItem(
                 selected = uiState.activeTab == AppTab.PS2,
                 onClick = { viewModel.selectTab(AppTab.PS2) },
@@ -281,6 +333,7 @@ fun Ps2AssistApp(
                   Icon(Icons.Rounded.SportsEsports, contentDescription = "Open2Loader PS2 games")
                 },
                 label = { Text(stringResource(R.string.tab_ps2)) },
+                colors = railColors,
                 modifier = Modifier.testTag("rail_tab_ps2"),
               )
               NavigationRailItem(
@@ -290,6 +343,7 @@ fun Ps2AssistApp(
                   Icon(Icons.Rounded.Usb, contentDescription = "Format drive and OPL folders")
                 },
                 label = { Text(stringResource(R.string.tab_format)) },
+                colors = railColors,
                 modifier = Modifier.testTag("rail_tab_format"),
               )
               NavigationRailItem(
@@ -299,6 +353,7 @@ fun Ps2AssistApp(
                   Icon(Icons.Rounded.Settings, contentDescription = "Settings and guide")
                 },
                 label = { Text(stringResource(R.string.tab_tools)) },
+                colors = railColors,
                 modifier = Modifier.testTag("rail_tab_specs"),
               )
             }
@@ -383,6 +438,7 @@ fun Ps2AssistApp(
           }
         }
       }
+    }
     }
   }
 }

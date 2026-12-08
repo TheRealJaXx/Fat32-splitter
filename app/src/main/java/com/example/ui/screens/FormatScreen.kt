@@ -73,6 +73,10 @@ import com.example.format.TargetFilesystem
 import com.example.format.UsbDriveInfo
 import com.example.ui.FormatUiState
 import com.example.ui.Ps2UiState
+import com.example.ui.components.PsControllerSymbolsRow
+import com.example.ui.components.PsMemoryCardGlyph
+import com.example.ui.components.psBevelFrame
+import com.example.ui.theme.PsTheme
 
 @Composable
 fun FormatScreen(
@@ -118,10 +122,10 @@ fun FormatScreen(
     ) {
       item(key = "format_hero") {
         Card(
-          modifier = Modifier.fillMaxWidth(),
+          modifier = Modifier.fillMaxWidth().psBevelFrame(cornerRadius = 8.dp, highlighted = true),
           shape = MaterialTheme.shapes.large,
-          colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+          colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.90f)),
+          border = null,
         ) {
           Column(modifier = Modifier.padding(18.dp)) {
             Row(
@@ -129,20 +133,28 @@ fun FormatScreen(
               horizontalArrangement = Arrangement.SpaceBetween,
               verticalAlignment = Alignment.CenterVertically,
             ) {
-              Surface(
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                shape = MaterialTheme.shapes.extraSmall,
+              Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
               ) {
-                Text(
-                  text = "USB SETUP & OPL FOLDERS",
-                  style = MaterialTheme.typography.labelSmall,
-                  color = MaterialTheme.colorScheme.onSecondaryContainer,
-                  modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                )
+                Surface(
+                  color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f),
+                  shape = MaterialTheme.shapes.extraSmall,
+                  border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.55f)),
+                ) {
+                  Text(
+                    text = "USB SETUP & OPL FOLDERS",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                  )
+                }
+                PsControllerSymbolsRow(symbolSize = 11.dp, spacing = 4.dp)
               }
               OutlinedButton(
                 onClick = onRefreshDevices,
                 enabled = !isBusy,
+                shape = MaterialTheme.shapes.small,
                 modifier = Modifier.heightIn(min = 48.dp).testTag("refresh_usb_button"),
               ) {
                 Icon(
@@ -180,10 +192,10 @@ fun FormatScreen(
 
       item(key = "format_usb_section") {
         Card(
-          modifier = Modifier.fillMaxWidth(),
+          modifier = Modifier.fillMaxWidth().psBevelFrame(cornerRadius = 6.dp),
           shape = MaterialTheme.shapes.medium,
-          colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+          colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.88f)),
+          border = null,
         ) {
           Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
@@ -191,13 +203,24 @@ fun FormatScreen(
               horizontalArrangement = Arrangement.SpaceBetween,
               verticalAlignment = Alignment.CenterVertically,
             ) {
-              Text(
-                text = "1. FORMAT USB DRIVE",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-              )
+              Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+              ) {
+                PsMemoryCardGlyph(
+                  tint = MaterialTheme.colorScheme.primary,
+                  ledColor =
+                    if (selectedDrive != null) PsTheme.console.memoryLed
+                    else MaterialTheme.colorScheme.outline,
+                )
+                Text(
+                  text = "1. FORMAT USB DRIVE",
+                  style = MaterialTheme.typography.labelMedium,
+                  color = MaterialTheme.colorScheme.primary,
+                )
+              }
               Surface(
-                color = MaterialTheme.colorScheme.primaryContainer,
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.8f),
                 shape = MaterialTheme.shapes.extraSmall,
                 modifier = Modifier.testTag("partition_table_gpt"),
               ) {
@@ -212,10 +235,9 @@ fun FormatScreen(
 
             if (uiState.drives.isEmpty()) {
               Surface(
-                modifier = Modifier.fillMaxWidth().testTag("usb_empty_state"),
+                modifier = Modifier.fillMaxWidth().psBevelFrame(cornerRadius = 4.dp).testTag("usb_empty_state"),
                 shape = MaterialTheme.shapes.small,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.85f),
               ) {
                 Row(
                   modifier = Modifier.fillMaxWidth().padding(14.dp),
@@ -253,10 +275,9 @@ fun FormatScreen(
 
             // Primary Simple Option: Format Drive for OPL
             Surface(
-              modifier = Modifier.fillMaxWidth(),
+              modifier = Modifier.fillMaxWidth().psBevelFrame(cornerRadius = 5.dp, highlighted = true),
               shape = MaterialTheme.shapes.small,
-              color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f),
-              border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
+              color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f),
             ) {
               Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
@@ -266,7 +287,7 @@ fun FormatScreen(
                   Icon(
                     imageVector = Icons.Rounded.AutoFixHigh,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = PsTheme.console.memoryLed,
                   )
                   Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -286,7 +307,7 @@ fun FormatScreen(
                   onClick = onFormatForOpl,
                   enabled = !isBusy && selectedDrive != null,
                   modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).testTag("format_for_opl_button"),
-                  shape = MaterialTheme.shapes.medium,
+                  shape = MaterialTheme.shapes.small,
                 ) {
                   Icon(imageVector = Icons.Rounded.DeleteForever, contentDescription = null)
                   Spacer(modifier = Modifier.width(8.dp))
@@ -333,24 +354,22 @@ fun FormatScreen(
 
         items(items = TargetFilesystem.entries, key = { "fs_${it.id}" }) { fs ->
           val selected = uiState.filesystem == fs
-          OutlinedCard(
+          Card(
             onClick = { if (!isBusy) onSelectFilesystem(fs) },
             enabled = !isBusy,
-            modifier = Modifier.fillMaxWidth().testTag("fs_option_${fs.id}"),
+            modifier =
+              Modifier
+                .fillMaxWidth()
+                .psBevelFrame(cornerRadius = 4.dp, highlighted = selected)
+                .testTag("fs_option_${fs.id}"),
             shape = MaterialTheme.shapes.small,
             colors =
-              CardDefaults.outlinedCardColors(
+              CardDefaults.cardColors(
                 containerColor =
-                  if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                  else MaterialTheme.colorScheme.surfaceContainerLow
+                  if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+                  else MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.88f)
               ),
-            border =
-              BorderStroke(
-                width = if (selected) 1.5.dp else 1.dp,
-                color =
-                  if (selected) MaterialTheme.colorScheme.primary
-                  else MaterialTheme.colorScheme.outlineVariant,
-              ),
+            border = null,
           ) {
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
               Row(
@@ -386,10 +405,10 @@ fun FormatScreen(
 
         item(key = "adv_volume_cluster_card") {
           Card(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().psBevelFrame(cornerRadius = 6.dp),
             shape = MaterialTheme.shapes.medium,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.88f)),
+            border = null,
           ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
               OutlinedTextField(
@@ -397,6 +416,7 @@ fun FormatScreen(
                 onValueChange = onVolumeLabelChange,
                 enabled = !isBusy,
                 singleLine = true,
+                shape = MaterialTheme.shapes.small,
                 label = { Text("Drive Name (Volume Label)") },
                 modifier = Modifier.fillMaxWidth().testTag("volume_label_input"),
               )
@@ -506,24 +526,22 @@ private fun UsbDriveCard(
   onGrantPermission: () -> Unit,
   onProbe: () -> Unit,
 ) {
-  OutlinedCard(
+  Card(
     onClick = onSelect,
     enabled = enabled,
-    modifier = Modifier.fillMaxWidth().testTag("usb_drive_card_${drive.deviceId}"),
+    modifier =
+      Modifier
+        .fillMaxWidth()
+        .psBevelFrame(cornerRadius = 4.dp, highlighted = selected)
+        .testTag("usb_drive_card_${drive.deviceId}"),
     shape = MaterialTheme.shapes.small,
     colors =
-      CardDefaults.outlinedCardColors(
+      CardDefaults.cardColors(
         containerColor =
-          if (selected) MaterialTheme.colorScheme.surfaceContainerHigh
-          else MaterialTheme.colorScheme.surfaceContainerLow
+          if (selected) MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f)
+          else MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.86f)
       ),
-    border =
-      BorderStroke(
-        width = if (selected) 1.5.dp else 1.dp,
-        color =
-          if (selected) MaterialTheme.colorScheme.primary
-          else MaterialTheme.colorScheme.outlineVariant,
-      ),
+    border = null,
   ) {
     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
       Row(
@@ -721,6 +739,9 @@ private fun FormatTypedConfirmDialog(
 ) {
   AlertDialog(
     onDismissRequest = onDismiss,
+    shape = MaterialTheme.shapes.medium,
+    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+    modifier = Modifier.psBevelFrame(cornerRadius = 6.dp),
     icon = {
       Icon(
         imageVector = Icons.Rounded.DeleteForever,

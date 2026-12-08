@@ -49,6 +49,9 @@ import com.example.engine.Ps2RootMode
 import com.example.engine.Ps2SmbFolder
 import com.example.engine.SplitNaming
 import com.example.ui.Ps2UiState
+import com.example.ui.components.PsBiosSectionHeader
+import com.example.ui.components.psBevelFrame
+import com.example.ui.theme.PsTheme
 
 fun LazyListScope.oplFoldersSection(
   ps2UiState: Ps2UiState,
@@ -72,30 +75,32 @@ fun LazyListScope.oplFoldersSection(
 ) {
   item(key = "opl_folders_card") {
     Card(
-      modifier = Modifier.fillMaxWidth().testTag("opl_folders_card"),
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .psBevelFrame(cornerRadius = 6.dp)
+          .testTag("opl_folders_card"),
       shape = MaterialTheme.shapes.medium,
-      colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-      border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+      colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.88f)),
+      border = null,
     ) {
       Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-          Text(
-            text = "2. OPL FOLDERS",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-          Text(
-            text = "Create the DVD, CD, and ART folders on your formatted USB drive.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-        }
+        PsBiosSectionHeader(
+          title = "2. OPL FOLDERS",
+          trailingBadge = "${ps2UiState.selectedFolders.size} SELECTED",
+          ledActive = ps2UiState.targetTreeUri != null,
+        )
+        Text(
+          text = "Create the DVD, CD, and ART folders on your formatted USB drive.",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
 
         // Mounted drive chooser (shared with PS2 tab)
         Surface(
-          modifier = Modifier.fillMaxWidth(),
+          modifier = Modifier.fillMaxWidth().psBevelFrame(cornerRadius = 4.dp),
           shape = MaterialTheme.shapes.small,
-          color = MaterialTheme.colorScheme.surfaceContainerLow,
+          color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.88f),
         ) {
           Row(
             modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -145,24 +150,22 @@ fun LazyListScope.oplFoldersSection(
         ) {
           Ps2RootMode.entries.forEach { mode ->
             val selected = ps2UiState.rootMode == mode
-            OutlinedCard(
+            Card(
               onClick = { if (!isBusy && !ps2UiState.isBuilding) onSelectRootMode(mode) },
               enabled = !isBusy && !ps2UiState.isBuilding,
-              modifier = Modifier.weight(1f).testTag("ps2_root_mode_${mode.id}"),
+              modifier =
+                Modifier
+                  .weight(1f)
+                  .psBevelFrame(cornerRadius = 4.dp, highlighted = selected)
+                  .testTag("ps2_root_mode_${mode.id}"),
               shape = MaterialTheme.shapes.small,
               colors =
-                CardDefaults.outlinedCardColors(
+                CardDefaults.cardColors(
                   containerColor =
-                    if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                    else MaterialTheme.colorScheme.surfaceContainerLow
+                    if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                    else MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.85f)
                 ),
-              border =
-                BorderStroke(
-                  width = if (selected) 1.5.dp else 1.dp,
-                  color =
-                    if (selected) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.outlineVariant,
-                ),
+              border = null,
             ) {
               Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
@@ -209,7 +212,7 @@ fun LazyListScope.oplFoldersSection(
           onClick = onBuildFolders,
           enabled = !isBusy && !ps2UiState.isBuilding && ps2UiState.targetTreeUri != null && ps2UiState.selectedFolders.isNotEmpty(),
           modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).testTag("ps2_build_folders_button"),
-          shape = MaterialTheme.shapes.medium,
+          shape = MaterialTheme.shapes.small,
         ) {
           if (ps2UiState.isBuilding) {
             CircularProgressIndicator(
@@ -279,17 +282,22 @@ fun LazyListScope.oplFoldersSection(
     items(items = Ps2SmbFolder.entries, key = { "opl_folder_${it.folderName}" }) { folder ->
       val checked = folder in ps2UiState.selectedFolders
       val alreadyExists = folder.folderName.uppercase() in ps2UiState.existingUpperFolderNames
-      OutlinedCard(
+      Card(
         onClick = { if (!isBusy && !ps2UiState.isBuilding) onToggleFolder(folder) },
         enabled = !isBusy && !ps2UiState.isBuilding,
-        modifier = Modifier.fillMaxWidth().testTag("ps2_folder_${folder.folderName}"),
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .psBevelFrame(cornerRadius = 4.dp, highlighted = checked)
+            .testTag("ps2_folder_${folder.folderName}"),
         shape = MaterialTheme.shapes.small,
         colors =
-          CardDefaults.outlinedCardColors(
+          CardDefaults.cardColors(
             containerColor =
-              if (checked) MaterialTheme.colorScheme.surfaceContainerHigh
-              else MaterialTheme.colorScheme.surfaceContainerLow
+              if (checked) MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f)
+              else MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.85f)
           ),
+        border = null,
       ) {
         Row(
           modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),

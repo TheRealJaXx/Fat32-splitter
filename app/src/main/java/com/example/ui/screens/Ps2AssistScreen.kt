@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,6 +43,10 @@ import androidx.compose.ui.unit.dp
 import com.example.engine.Ps2DriveGame
 import com.example.engine.Ps2RootMode
 import com.example.ui.Ps2UiState
+import com.example.ui.components.PsBiosSectionHeader
+import com.example.ui.components.PsControllerSymbolsRow
+import com.example.ui.components.psBevelFrame
+import com.example.ui.theme.PsTheme
 
 @Composable
 fun Ps2AssistScreen(
@@ -69,6 +74,7 @@ fun Ps2AssistScreen(
   modifier: Modifier = Modifier,
 ) {
   val isBusy = uiState.isBuilding || uiState.isInspecting
+  val console = PsTheme.console
 
   Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
     LazyColumn(
@@ -78,10 +84,10 @@ fun Ps2AssistScreen(
     ) {
       item(key = "ps2_hero") {
         Card(
-          modifier = Modifier.fillMaxWidth(),
+          modifier = Modifier.fillMaxWidth().psBevelFrame(cornerRadius = 8.dp, highlighted = true),
           shape = MaterialTheme.shapes.large,
-          colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+          colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.90f)),
+          border = null,
         ) {
           Column(modifier = Modifier.padding(18.dp)) {
             Row(
@@ -89,20 +95,28 @@ fun Ps2AssistScreen(
               horizontalArrangement = Arrangement.SpaceBetween,
               verticalAlignment = Alignment.CenterVertically,
             ) {
-              Surface(
-                color = MaterialTheme.colorScheme.tertiaryContainer,
-                shape = MaterialTheme.shapes.extraSmall,
+              Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
               ) {
-                Text(
-                  text = "PS2 GAME MANAGER",
-                  style = MaterialTheme.typography.labelSmall,
-                  color = MaterialTheme.colorScheme.onTertiaryContainer,
-                  modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                )
+                Surface(
+                  color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.85f),
+                  shape = MaterialTheme.shapes.extraSmall,
+                  border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.55f)),
+                ) {
+                  Text(
+                    text = "PS2 GAME MANAGER",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                  )
+                }
+                PsControllerSymbolsRow(symbolSize = 11.dp, spacing = 4.dp)
               }
               OutlinedButton(
                 onClick = onOpenFormatTab,
                 enabled = !isBusy,
+                shape = MaterialTheme.shapes.small,
                 modifier = Modifier.heightIn(min = 48.dp).testTag("ps2_format_fat32_button"),
               ) {
                 Icon(
@@ -132,8 +146,8 @@ fun Ps2AssistScreen(
       uiState.buildError?.let { errorMsg ->
         item(key = "ps2_error") {
           Card(
-            modifier = Modifier.fillMaxWidth().testTag("ps2_error_card"),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f)),
+            modifier = Modifier.fillMaxWidth().psBevelFrame(cornerRadius = 6.dp).testTag("ps2_error_card"),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.65f)),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
             shape = MaterialTheme.shapes.medium,
           ) {
@@ -163,16 +177,16 @@ fun Ps2AssistScreen(
 
       item(key = "ps2_drive_target") {
         Card(
-          modifier = Modifier.fillMaxWidth(),
+          modifier = Modifier.fillMaxWidth().psBevelFrame(cornerRadius = 6.dp),
           shape = MaterialTheme.shapes.medium,
-          colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+          colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.88f)),
+          border = null,
         ) {
           Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-              text = "1. YOUR PS2 USB DRIVE",
-              style = MaterialTheme.typography.labelSmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            PsBiosSectionHeader(
+              title = "1. YOUR PS2 USB DRIVE",
+              trailingBadge = if (uiState.targetTreeUri != null) "INSERTED" else "EMPTY SLOT",
+              ledActive = uiState.targetTreeUri != null,
             )
             Row(
               modifier = Modifier.fillMaxWidth(),
@@ -202,6 +216,7 @@ fun Ps2AssistScreen(
               OutlinedButton(
                 onClick = onPickFat32Drive,
                 enabled = !isBusy,
+                shape = MaterialTheme.shapes.small,
                 modifier = Modifier.heightIn(min = 48.dp).testTag("ps2_pick_drive_button"),
               ) {
                 if (uiState.isInspecting) {
@@ -224,29 +239,47 @@ fun Ps2AssistScreen(
             ) {
               Ps2RootMode.entries.forEach { mode ->
                 val selected = uiState.rootMode == mode
-                OutlinedCard(
+                Card(
                   onClick = { if (!isBusy) onSelectRootMode(mode) },
                   enabled = !isBusy,
-                  modifier = Modifier.weight(1f).testTag("ps2_game_root_${mode.id}"),
+                  modifier =
+                    Modifier
+                      .weight(1f)
+                      .psBevelFrame(cornerRadius = 4.dp, highlighted = selected)
+                      .testTag("ps2_game_root_${mode.id}"),
                   shape = MaterialTheme.shapes.small,
                   colors =
-                    CardDefaults.outlinedCardColors(
+                    CardDefaults.cardColors(
                       containerColor =
-                        if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                        else MaterialTheme.colorScheme.surfaceContainerLow
+                        if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                        else MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.85f)
                     ),
-                  border =
-                    BorderStroke(
-                      width = if (selected) 1.5.dp else 1.dp,
-                      color =
-                        if (selected) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.outlineVariant,
-                    ),
+                  border = null,
                 ) {
                   Column(
                     modifier = Modifier.padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
                   ) {
+                    Row(
+                      modifier = Modifier.fillMaxWidth(),
+                      horizontalArrangement = Arrangement.SpaceBetween,
+                      verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                      Text(
+                        text = if (mode == Ps2RootMode.DRIVE_ROOT) "SLOT 1" else "SLOT 2",
+                        style = MaterialTheme.typography.labelSmall,
+                        color =
+                          if (selected) MaterialTheme.colorScheme.primary
+                          else MaterialTheme.colorScheme.onSurfaceVariant,
+                      )
+                      Canvas(modifier = Modifier.size(7.dp)) {
+                        drawCircle(
+                          color =
+                            if (selected) console.memoryLed
+                            else console.bevelShadow.copy(alpha = 0.6f)
+                        )
+                      }
+                    }
                     Text(
                       text = if (mode == Ps2RootMode.DRIVE_ROOT) "USB Root (/)" else "PS2SMB Folder",
                       style = MaterialTheme.typography.titleSmall,

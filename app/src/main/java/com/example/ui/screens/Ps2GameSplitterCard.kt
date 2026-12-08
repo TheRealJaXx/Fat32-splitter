@@ -49,6 +49,8 @@ import com.example.engine.Ps2SmbBuilder
 import com.example.engine.SplitNaming
 import com.example.model.TransferProgressState
 import com.example.ui.Ps2UiState
+import com.example.ui.components.PsBiosSectionHeader
+import com.example.ui.components.psBevelFrame
 
 @Composable
 fun Ps2GameSplitterCard(
@@ -68,33 +70,43 @@ fun Ps2GameSplitterCard(
   var showMoreGameOptions by rememberSaveable { mutableStateOf(false) }
 
   Card(
-    modifier = Modifier.fillMaxWidth().testTag("ps2_game_splitter_card"),
+    modifier =
+      Modifier
+        .fillMaxWidth()
+        .psBevelFrame(cornerRadius = 6.dp)
+        .testTag("ps2_game_splitter_card"),
     shape = MaterialTheme.shapes.medium,
-    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.88f)),
+    border = null,
   ) {
     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+      PsBiosSectionHeader(
+        title = "2. ADD A PS2 GAME",
+        trailingBadge =
+          when {
+            uiState.selectedIsoUri == null -> "DISC TRAY"
+            uiState.exceedsFat32SingleFile -> "AUTO SPLIT"
+            else -> "ISO READY"
+          },
+        ledActive = uiState.selectedIsoUri != null,
+      )
+
       Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        Column(modifier = Modifier.weight(1f)) {
-          Text(
-            text = "2. ADD A PS2 GAME",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-          Text(
-            text = "Pick a PS2 game (.iso). Games over 4 GB split automatically.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-        }
+        Text(
+          text = "Pick a PS2 game (.iso). Games over 4 GB split automatically.",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.weight(1f),
+        )
         Spacer(modifier = Modifier.width(8.dp))
         OutlinedButton(
           onClick = onPickPs2Iso,
           enabled = !isBusy && !isRunning,
+          shape = MaterialTheme.shapes.small,
           modifier = Modifier.heightIn(min = 48.dp).testTag("ps2_pick_iso_button"),
         ) {
           if (uiState.isParsingIso) {
@@ -113,9 +125,9 @@ fun Ps2GameSplitterCard(
 
       if (uiState.selectedIsoName != null) {
         Surface(
-          modifier = Modifier.fillMaxWidth(),
+          modifier = Modifier.fillMaxWidth().psBevelFrame(cornerRadius = 4.dp),
           shape = MaterialTheme.shapes.small,
-          color = MaterialTheme.colorScheme.surfaceContainerLow,
+          color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.88f),
         ) {
           Row(
             modifier = Modifier.fillMaxWidth().padding(10.dp),
@@ -162,6 +174,7 @@ fun Ps2GameSplitterCard(
           onValueChange = onGameTitleChange,
           enabled = !isRunning,
           singleLine = true,
+          shape = MaterialTheme.shapes.small,
           label = { Text("Game Name") },
           modifier = Modifier.fillMaxWidth().testTag("ps2_game_title_input"),
         )
@@ -176,6 +189,7 @@ fun Ps2GameSplitterCard(
             onValueChange = onGameIdChange,
             enabled = !isRunning,
             singleLine = true,
+            shape = MaterialTheme.shapes.small,
             label = { Text("Game ID (e.g. SLUS_203.12)") },
             modifier = Modifier.weight(1f).testTag("ps2_game_id_input"),
           )
@@ -183,24 +197,22 @@ fun Ps2GameSplitterCard(
           Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(Ps2SmbBuilder.PS2_MEDIA_DVD to "DVD", Ps2SmbBuilder.PS2_MEDIA_CD to "CD").forEach { (byteVal, label) ->
               val selected = uiState.mediaTypeByte == byteVal
-              OutlinedCard(
+              Card(
                 onClick = { if (!isRunning) onSelectMediaType(byteVal) },
                 enabled = !isRunning,
-                modifier = Modifier.heightIn(min = 48.dp).testTag("ps2_media_${label.lowercase()}"),
+                modifier =
+                  Modifier
+                    .heightIn(min = 48.dp)
+                    .psBevelFrame(cornerRadius = 4.dp, highlighted = selected)
+                    .testTag("ps2_media_${label.lowercase()}"),
                 shape = MaterialTheme.shapes.small,
                 colors =
-                  CardDefaults.outlinedCardColors(
+                  CardDefaults.cardColors(
                     containerColor =
-                      if (selected) MaterialTheme.colorScheme.secondaryContainer
-                      else MaterialTheme.colorScheme.surfaceContainerLow
+                      if (selected) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f)
+                      else MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.85f)
                   ),
-                border =
-                  BorderStroke(
-                    width = if (selected) 1.5.dp else 1.dp,
-                    color =
-                      if (selected) MaterialTheme.colorScheme.secondary
-                      else MaterialTheme.colorScheme.outlineVariant,
-                  ),
+                border = null,
               ) {
                 Text(
                   text = label,
@@ -236,24 +248,22 @@ fun Ps2GameSplitterCard(
               horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
               val copySelected = !uiState.effectiveSplitAsUlCfg
-              OutlinedCard(
+              Card(
                 onClick = { if (!isRunning) onSelectSplitMode(false) },
                 enabled = !isRunning,
-                modifier = Modifier.weight(1f).testTag("ps2_mode_direct_copy"),
+                modifier =
+                  Modifier
+                    .weight(1f)
+                    .psBevelFrame(cornerRadius = 4.dp, highlighted = copySelected)
+                    .testTag("ps2_mode_direct_copy"),
                 shape = MaterialTheme.shapes.small,
                 colors =
-                  CardDefaults.outlinedCardColors(
+                  CardDefaults.cardColors(
                     containerColor =
-                      if (copySelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                      else MaterialTheme.colorScheme.surfaceContainerLow
+                      if (copySelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+                      else MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.85f)
                   ),
-                border =
-                  BorderStroke(
-                    width = if (copySelected) 1.5.dp else 1.dp,
-                    color =
-                      if (copySelected) MaterialTheme.colorScheme.primary
-                      else MaterialTheme.colorScheme.outlineVariant,
-                  ),
+                border = null,
               ) {
                 Column(modifier = Modifier.padding(10.dp)) {
                   Text("Standard ISO", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
@@ -266,24 +276,22 @@ fun Ps2GameSplitterCard(
               }
 
               val splitSelected = uiState.effectiveSplitAsUlCfg
-              OutlinedCard(
+              Card(
                 onClick = { if (!isRunning) onSelectSplitMode(true) },
                 enabled = !isRunning,
-                modifier = Modifier.weight(1f).testTag("ps2_mode_ul_split"),
+                modifier =
+                  Modifier
+                    .weight(1f)
+                    .psBevelFrame(cornerRadius = 4.dp, highlighted = splitSelected)
+                    .testTag("ps2_mode_ul_split"),
                 shape = MaterialTheme.shapes.small,
                 colors =
-                  CardDefaults.outlinedCardColors(
+                  CardDefaults.cardColors(
                     containerColor =
-                      if (splitSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                      else MaterialTheme.colorScheme.surfaceContainerLow
+                      if (splitSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+                      else MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.85f)
                   ),
-                border =
-                  BorderStroke(
-                    width = if (splitSelected) 1.5.dp else 1.dp,
-                    color =
-                      if (splitSelected) MaterialTheme.colorScheme.primary
-                      else MaterialTheme.colorScheme.outlineVariant,
-                  ),
+                border = null,
               ) {
                 Column(modifier = Modifier.padding(10.dp)) {
                   Text("Split (1 GB)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
@@ -302,9 +310,13 @@ fun Ps2GameSplitterCard(
       when (val progress = uiState.ps2TransferState) {
         is TransferProgressState.Running -> {
           Surface(
-            modifier = Modifier.fillMaxWidth().testTag("ps2_transfer_running_card"),
+            modifier =
+              Modifier
+                .fillMaxWidth()
+                .psBevelFrame(cornerRadius = 4.dp, highlighted = true)
+                .testTag("ps2_transfer_running_card"),
             shape = MaterialTheme.shapes.small,
-            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
+            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.50f),
           ) {
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
               Row(
@@ -342,9 +354,14 @@ fun Ps2GameSplitterCard(
         }
         is TransferProgressState.Completed -> {
           Surface(
-            modifier = Modifier.fillMaxWidth().testTag("ps2_transfer_done_card"),
+            modifier =
+              Modifier
+                .fillMaxWidth()
+                .psBevelFrame(cornerRadius = 4.dp)
+                .testTag("ps2_transfer_done_card"),
             shape = MaterialTheme.shapes.small,
-            color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.55f),
+            color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary),
           ) {
             Row(
               modifier = Modifier.fillMaxWidth().padding(10.dp),
@@ -365,9 +382,9 @@ fun Ps2GameSplitterCard(
         }
         is TransferProgressState.Cancelled -> {
           Surface(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().psBevelFrame(cornerRadius = 4.dp),
             shape = MaterialTheme.shapes.small,
-            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.9f),
           ) {
             Row(
               modifier = Modifier.fillMaxWidth().padding(10.dp),
@@ -382,9 +399,10 @@ fun Ps2GameSplitterCard(
         }
         is TransferProgressState.Failed -> {
           Surface(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().psBevelFrame(cornerRadius = 4.dp),
             shape = MaterialTheme.shapes.small,
-            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f),
+            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.65f),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
           ) {
             Row(
               modifier = Modifier.fillMaxWidth().padding(10.dp),
@@ -406,7 +424,7 @@ fun Ps2GameSplitterCard(
         onClick = onStartPs2Game,
         enabled = !isBusy && !isRunning && uiState.targetTreeUri != null && uiState.selectedIsoUri != null,
         modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).testTag("ps2_split_game_button"),
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.small,
       ) {
         Icon(imageVector = Icons.Rounded.AddCircle, contentDescription = null)
         Spacer(modifier = Modifier.width(8.dp))
