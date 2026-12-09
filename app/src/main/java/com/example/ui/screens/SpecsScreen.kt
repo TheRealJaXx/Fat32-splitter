@@ -159,7 +159,7 @@ fun SpecsScreen(
               Column(modifier = Modifier.weight(1f)) {
                 Text("Auto-download box art", style = MaterialTheme.typography.titleSmall)
                 Text(
-                  "Automatically download covers into ART/ when scanning your drive",
+                  "Automatically save covers, full case, CD art & screenshots into ART/",
                   style = MaterialTheme.typography.bodySmall,
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

@@ -20,11 +20,21 @@ data class Ps2DriveGame(
   val id: String,
   val displayTitle: String,
   val gameId: String,
-  val artUri: Uri?,
+  val artUri: Uri? = null,
   val source: Ps2GameSource,
+  val artwork: Ps2GameArtworkSet = Ps2GameArtworkSet(frontCoverUri = artUri),
 ) {
+  val effectiveArtwork: Ps2GameArtworkSet
+    get() = if (artwork.frontCoverUri == null && artUri != null) artwork.copy(frontCoverUri = artUri) else artwork
+
   val hasArtwork: Boolean
-    get() = artUri != null
+    get() = effectiveArtwork.frontCoverUri != null
+
+  val hasAnyArtwork: Boolean
+    get() = effectiveArtwork.hasAnyArtwork
+
+  val hasMissingAnyArtwork: Boolean
+    get() = canDownloadArtwork && effectiveArtwork.missingTypes.isNotEmpty()
 
   val canDownloadArtwork: Boolean
     get() = Ps2ArtworkManager.isDownloadableGameId(gameId)
@@ -37,14 +47,14 @@ data class Ps2DriveLibrary(
   val updatedPartCountCount: Int,
 ) {
   val missingArtworkCount: Int
-    get() = games.count { !it.hasArtwork && it.canDownloadArtwork }
+    get() = games.count { it.hasMissingAnyArtwork }
 }
 
 object Ps2DriveLibraryManager {
 
   /**
    * Scans the drive for all OPL games (`ul.cfg` + `CD/` + `DVD/`), auto-syncs `ul.cfg`,
-   * matches downloaded `ART/<GAME_ID>_COV.(jpg|png)` box art, and returns a unified list.
+   * matches downloaded `ART/` artwork (`_COV`, `_COV2`, `_ICO`, `_SCR`, `_SCR2`), and returns a unified list.
    */
   suspend fun syncAndScanDriveLibrary(
     context: Context,
@@ -105,13 +115,15 @@ object Ps2DriveLibraryManager {
 
       for (entry in sync.entries) {
         val cleanId = Ps2SmbBuilder.sanitizeGameId(entry.gameId)
+        val artSet = artMap[cleanId] ?: Ps2GameArtworkSet()
         unifiedGames.add(
           Ps2DriveGame(
             id = "ul:${entry.crc32Hex}:$cleanId",
             displayTitle = entry.gameTitle,
             gameId = cleanId,
-            artUri = artMap[cleanId],
+            artUri = artSet.frontCoverUri,
             source = Ps2GameSource.UlSplit(entry),
+            artwork = artSet,
           )
         )
       }
@@ -130,18 +142,20 @@ object Ps2DriveLibraryManager {
               ?: "SLUS_000.00"
           val cleanId = Ps2SmbBuilder.sanitizeGameId(resolvedId)
           val cleanTitle = Ps2SmbBuilder.deriveTitleFromFileName(fileName)
+          val artSet = artMap[cleanId] ?: Ps2GameArtworkSet()
           unifiedGames.add(
             Ps2DriveGame(
               id = "iso:$folderName:$fileName",
               displayTitle = cleanTitle,
               gameId = cleanId,
-              artUri = artMap[cleanId],
+              artUri = artSet.frontCoverUri,
               source =
                 Ps2GameSource.DirectIso(
                   folderName = folderName,
                   fileUri = fileUri,
                   fileName = fileName,
                 ),
+              artwork = artSet,
             )
           )
         }

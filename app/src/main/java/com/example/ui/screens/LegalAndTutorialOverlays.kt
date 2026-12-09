@@ -311,20 +311,20 @@ private val Open2LoaderTutorialSteps =
       targetTab = AppTab.FORMAT,
     ),
     TutorialStep(
-      title = "3. Add PS2 Games (.iso)",
+      title = "3. Add PS2 Games (USB or FTP)",
       tabHint = "PS2 TAB",
-      summary = "Copy standard ISOs or auto-split large 4 GB+ games with ul.cfg.",
+      summary = "Copy standard ISOs or split 4 GB+ games to Phone USB (Slot 1) or Router FTP (Slot 2).",
       detail =
-        "Open the PS2 tab, select your USB drive, and tap Pick Game to select a .iso file. Games over 4 GB split into 1 GB parts and update ul.cfg automatically; smaller games copy into DVD/ or CD/ using OPL naming.",
+        "Open the PS2 tab. Use Slot 1 for a USB drive plugged into your phone, or Slot 2 to connect via Wi-Fi FTP to a USB drive plugged into your router. Pick any .iso game — files over 4 GB split into 1 GB ul.cfg parts automatically.",
       icon = Icons.Rounded.SportsEsports,
       targetTab = AppTab.PS2,
     ),
     TutorialStep(
       title = "4. Box Art & Game Library",
       tabHint = "PS2 TAB",
-      summary = "Download OPL covers automatically and manage installed games.",
+      summary = "Browse USB or router drive games and download covers, disc art & screenshots.",
       detail =
-        "Open2Loader scans your drive and lists all detected PS2 games with their Memory Card block slot and cover art in ART/. Tap Download Artwork if a cover is missing, or tap Trash to remove a game and clean up ul.cfg.",
+        "Open2Loader scans your USB or FTP router drive and lists all detected PS2 games in ART/. Tap any game to view its front cover, full cover, CD art, and in-game screenshots, download missing art, or tap Trash to remove a game cleanly.",
       icon = Icons.Rounded.AutoAwesome,
       targetTab = AppTab.PS2,
     ),

@@ -15,13 +15,16 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import com.example.engine.Ps2ArtworkType
 import com.example.engine.Ps2DriveGame
 import com.example.engine.Ps2DriveLibrary
+import com.example.engine.Ps2GameArtworkSet
 import com.example.engine.Ps2GameSource
 import com.example.engine.Ps2SmbBuilder
 import com.example.engine.UlCfgEntry
 import com.example.ui.screens.Ps2DeleteGameDialog
 import com.example.ui.screens.Ps2DriveGamesCard
+import com.example.ui.screens.Ps2GameDetailDialog
 import com.example.ui.screens.PsSafeEjectDialog
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -153,5 +156,164 @@ class Ps2DriveGamesUiTest {
 
     assertTrue(openedStorage)
     assertTrue(dismissed)
+  }
+
+  @Test
+  fun clickingGameRowOpensGameDetailGalleryWithCoverDiscAndScreenshots() {
+    val fullArtwork =
+      Ps2GameArtworkSet(
+        frontCoverUri = Uri.parse("content://example/ART/SCUS_974.81_COV.jpg"),
+        fullCoverUri = Uri.parse("content://example/ART/SCUS_974.81_COV2.jpg"),
+        discArtUri = Uri.parse("content://example/ART/SCUS_974.81_ICO.png"),
+        screenshot1Uri = Uri.parse("content://example/ART/SCUS_974.81_SCR.jpg"),
+        screenshot2Uri = null,
+      )
+    val gow2 =
+      Ps2DriveGame(
+        id = "ul:SCUS_974.81",
+        displayTitle = "God of War II",
+        gameId = "SCUS_974.81",
+        artUri = fullArtwork.frontCoverUri,
+        source =
+          Ps2GameSource.UlSplit(
+            UlCfgEntry(
+              gameTitle = "God of War II",
+              gameId = "SCUS_974.81",
+              crc32Hex = Ps2SmbBuilder.computeUsbaCrc32("God of War II"),
+              partCount = 8,
+              mediaTypeByte = Ps2SmbBuilder.PS2_MEDIA_DVD,
+            )
+          ),
+        artwork = fullArtwork,
+      )
+    val library =
+      Ps2DriveLibrary(
+        games = listOf(gow2),
+        autoSyncedUlCfg = false,
+        removedStaleCount = 0,
+        updatedPartCountCount = 0,
+      )
+
+    var selectedGame by mutableStateOf<Ps2DriveGame?>(null)
+    var downloadClicked = false
+
+    composeTestRule.setContent {
+      MaterialTheme {
+        Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+          Ps2DriveGamesCard(
+            library = library,
+            autoDownloadArtwork = true,
+            downloadingArtGameIds = emptySet(),
+            isDownloadingAllArt = false,
+            isBusy = false,
+            onRefresh = {},
+            onToggleAutoDownloadArtwork = {},
+            onDownloadAllArtwork = {},
+            onDownloadSingleArtwork = {},
+            onSelectGame = { selectedGame = it },
+            onRequestDeleteGame = {},
+          )
+        }
+        selectedGame?.let { detail ->
+          Ps2GameDetailDialog(
+            game = detail,
+            isDownloadingArt = false,
+            isBusy = false,
+            onDownloadAllArt = { downloadClicked = true },
+            onRequestDelete = {},
+            onDismiss = { selectedGame = null },
+          )
+        }
+      }
+    }
+
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("ps2_game_row_SCUS_974.81").performScrollTo().performClick()
+    composeTestRule.waitForIdle()
+
+    composeTestRule.onNodeWithTag("ps2_game_detail_dialog").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("ps2_detail_art_front_cover").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("ps2_detail_art_full_cover").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("ps2_detail_art_disc").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("ps2_detail_art_scr1").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("ps2_detail_art_scr2").performScrollTo().assertIsDisplayed()
+
+    composeTestRule.onNodeWithTag("ps2_detail_download_art_button").performClick()
+    composeTestRule.waitForIdle()
+    assertTrue(downloadClicked)
+  }
+
+  @Test
+  fun slot2FtpDisplaysRouterConnectionPanelAndFtpGamesLibrary() {
+    val gow2 =
+      Ps2DriveGame(
+        id = "iso:DVD:SCUS_974.81.God_of_War_II.iso",
+        displayTitle = "God of War II",
+        gameId = "SCUS_974.81",
+        artUri = null,
+        source =
+          Ps2GameSource.DirectIso(
+            folderName = "DVD",
+            fileUri = Uri.parse("ftp://192.168.1.1:21/sda1/PS2SMB/DVD/SCUS_974.81.God_of_War_II.iso"),
+            fileName = "SCUS_974.81.God_of_War_II.iso",
+          ),
+      )
+    val ftpLibrary =
+      Ps2DriveLibrary(
+        games = listOf(gow2),
+        autoSyncedUlCfg = false,
+        removedStaleCount = 0,
+        updatedPartCountCount = 0,
+      )
+
+    var uiState by mutableStateOf(
+      com.example.ui.Ps2UiState(
+        activeSlot = com.example.ui.Ps2ConnectionSlot.SLOT_2_FTP,
+        ftpHost = "192.168.1.1",
+        ftpRemotePath = "/sda1/PS2SMB",
+        ftpConnected = true,
+        ftpEffectiveBasePath = "/sda1/PS2SMB",
+        showFtpEditor = true,
+        driveLibrary = ftpLibrary,
+      )
+    )
+
+    composeTestRule.setContent {
+      MaterialTheme {
+        com.example.ui.screens.Ps2AssistScreen(
+          uiState = uiState,
+          onSelectConnectionSlot = { uiState = uiState.copy(activeSlot = it) },
+          onPickFat32Drive = {},
+          onOpenFormatTab = {},
+          onSelectRootMode = {},
+          onRefreshDriveLibrary = {},
+          onToggleAutoDownloadArtwork = {},
+          onDownloadAllArtwork = {},
+          onDownloadSingleArtwork = {},
+          onRequestDeleteGame = {},
+          onConfirmDeleteGame = {},
+          onDismissDeleteDialog = {},
+          onPickPs2Iso = {},
+          onClearPs2Iso = {},
+          onGameTitleChange = {},
+          onGameIdChange = {},
+          onSelectMediaType = {},
+          onSelectSplitMode = {},
+          onStartPs2Game = {},
+          onCancelPs2Game = {},
+          onDismissPs2TransferState = {},
+          onDismissStatus = {},
+        )
+      }
+    }
+
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("ps2_slot_2_ftp").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("ps2_ftp_connected_card").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("ps2_ftp_host_input").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("ps2_ftp_browse_button").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("ps2_ftp_connect_button").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithText("ROUTER FTP").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithText("God of War II").performScrollTo().assertIsDisplayed()
   }
 }

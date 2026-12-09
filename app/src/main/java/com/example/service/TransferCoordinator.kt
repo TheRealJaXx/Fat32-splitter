@@ -2,17 +2,29 @@ package com.example.service
 
 import android.net.Uri
 import com.example.engine.Ps2RootMode
+import com.example.ftp.FtpConnectionConfig
 import com.example.model.TransferProgressState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+sealed interface Ps2TransferDestination {
+  data class UsbSaf(
+    val outputTreeUri: Uri,
+    val rootMode: Ps2RootMode,
+  ) : Ps2TransferDestination
+
+  data class FtpRouter(
+    val config: FtpConnectionConfig,
+    val basePath: String,
+  ) : Ps2TransferDestination
+}
+
 data class ActivePs2GameJobConfig(
   val sourceUri: Uri,
   val sourceName: String,
   val sourceSizeBytes: Long,
-  val outputTreeUri: Uri,
-  val rootMode: Ps2RootMode,
+  val destination: Ps2TransferDestination,
   val splitAsUlCfg: Boolean,
   val gameTitle: String,
   val gameId: String,

@@ -1,6 +1,7 @@
 package com.example
 
 import com.example.engine.Ps2ArtworkManager
+import com.example.engine.Ps2ArtworkType
 import com.example.engine.Ps2SmbBuilder
 import com.example.engine.Ps2SmbFolder
 import org.junit.Assert.assertEquals
@@ -137,7 +138,7 @@ class Ps2AssistTest {
   }
 
   @Test
-  fun artworkManagerBuildsOplCoverNamesUrlsAndValidatesImageHeaders() {
+  fun artworkManagerBuildsOplArtPackNamesUrlsAndValidatesImageHeaders() {
     assertTrue(Ps2ArtworkManager.isDownloadableGameId("SLUS_203.12"))
     assertFalse(Ps2ArtworkManager.isDownloadableGameId("SLUS_000.00"))
     assertFalse(Ps2ArtworkManager.isDownloadableGameId("INVALID"))
@@ -148,16 +149,60 @@ class Ps2AssistTest {
 
     assertEquals("SLUS_203.12_COV.jpg", Ps2ArtworkManager.oplCoverFileName("slus-20312", "jpg"))
     assertEquals("SCUS_974.81_COV.png", Ps2ArtworkManager.oplCoverFileName("SCUS_974.81", ".PNG"))
-
-    val urls = Ps2ArtworkManager.coverUrlCandidates("SLUS_203.12")
     assertEquals(
-      listOf(
-        "https://raw.githubusercontent.com/xlenore/ps2-covers/main/covers/default/SLUS-20312.jpg",
-        "https://raw.githubusercontent.com/xlenore/ps2-covers/main/covers/default/SLUS-20312.png",
-      ),
-      urls,
+      "SCUS_974.81_COV2.jpg",
+      Ps2ArtworkManager.oplArtFileName("SCUS_974.81", Ps2ArtworkType.FULL_COVER),
+    )
+    assertEquals(
+      "SCUS_974.81_ICO.png",
+      Ps2ArtworkManager.oplArtFileName("SCUS_974.81", Ps2ArtworkType.DISC_ART),
+    )
+    assertEquals(
+      "SCUS_974.81_SCR.jpg",
+      Ps2ArtworkManager.oplArtFileName("SCUS_974.81", Ps2ArtworkType.SCREENSHOT_1),
+    )
+    assertEquals(
+      "SCUS_974.81_SCR2.jpg",
+      Ps2ArtworkManager.oplArtFileName("SCUS_974.81", Ps2ArtworkType.SCREENSHOT_2),
     )
 
+    val frontUrls = Ps2ArtworkManager.coverUrlCandidates("SLUS_203.12")
+    assertTrue(
+      frontUrls.contains("https://raw.githubusercontent.com/xlenore/ps2-covers/main/covers/default/SLUS-20312.jpg")
+    )
+    assertTrue(
+      frontUrls.contains("https://raw.githubusercontent.com/Luden02/psx-ps2-opl-art-database/main/PS2/SLUS_203.12_COV.jpg")
+    )
+
+    val fullCoverUrls = Ps2ArtworkManager.artUrlCandidates("SLUS_203.12", Ps2ArtworkType.FULL_COVER)
+    assertTrue(
+      fullCoverUrls.contains("https://raw.githubusercontent.com/Luden02/psx-ps2-opl-art-database/main/PS2/SLUS_203.12_COV2.jpg")
+    )
+    assertTrue(
+      fullCoverUrls.contains("https://raw.githubusercontent.com/xlenore/ps2-covers/main/covers/3d/SLUS-20312.png")
+    )
+
+    val discUrls = Ps2ArtworkManager.artUrlCandidates("SLUS_203.12", Ps2ArtworkType.DISC_ART)
+    assertTrue(
+      discUrls.contains("https://raw.githubusercontent.com/Luden02/psx-ps2-opl-art-database/main/PS2/SLUS_203.12_ICO.png")
+    )
+
+    val scr1Urls = Ps2ArtworkManager.artUrlCandidates("SLUS_203.12", Ps2ArtworkType.SCREENSHOT_1, "Final Fantasy X")
+    assertTrue(
+      scr1Urls.contains("https://raw.githubusercontent.com/Luden02/psx-ps2-opl-art-database/main/PS2/SLUS_203.12_SCR.jpg")
+    )
+    assertTrue(scr1Urls.any { it.contains("Final%20Fantasy%20X%20(USA).png") })
+
+    val scr2Urls = Ps2ArtworkManager.artUrlCandidates("SLUS_203.12", Ps2ArtworkType.SCREENSHOT_2, "Final Fantasy X")
+    assertTrue(
+      scr2Urls.contains("https://raw.githubusercontent.com/Luden02/psx-ps2-opl-art-database/main/PS2/SLUS_203.12_SCR2.jpg")
+    )
+
+    assertEquals("SLUS_203.12" to Ps2ArtworkType.FRONT_COVER, Ps2ArtworkManager.parseArtFileName("slus_203.12_cov.JPG"))
+    assertEquals("SLUS_203.12" to Ps2ArtworkType.FULL_COVER, Ps2ArtworkManager.parseArtFileName("slus_203.12_cov2.jpg"))
+    assertEquals("SLUS_203.12" to Ps2ArtworkType.DISC_ART, Ps2ArtworkManager.parseArtFileName("SLUS_203.12_ICO.png"))
+    assertEquals("SLUS_203.12" to Ps2ArtworkType.SCREENSHOT_1, Ps2ArtworkManager.parseArtFileName("SLUS_203.12_SCR.jpg"))
+    assertEquals("SLUS_203.12" to Ps2ArtworkType.SCREENSHOT_2, Ps2ArtworkManager.parseArtFileName("SLUS_203.12_SCR2.png"))
     assertEquals("SLUS_203.12", Ps2ArtworkManager.parseGameIdFromArtFileName("slus_203.12_cov.JPG"))
     assertNull(Ps2ArtworkManager.parseGameIdFromArtFileName("SLUS_203.12_BG.jpg"))
 

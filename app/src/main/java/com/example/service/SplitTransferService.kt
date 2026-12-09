@@ -154,220 +154,9 @@ class SplitTransferService : Service() {
       serviceScope.launch {
         val startMs = SystemClock.elapsedRealtime()
         try {
-          val resolver = contentResolver
-          val baseDocUri =
-            Ps2SmbBuilder.resolveOrCreateBaseDocUri(resolver, config.outputTreeUri, config.rootMode)
-
-          if (config.splitAsUlCfg) {
-            val cleanTitle = Ps2SmbBuilder.sanitizeGameTitle(config.gameTitle)
-            val cleanId = Ps2SmbBuilder.sanitizeGameId(config.gameId)
-            val result =
-              StreamSplitter.splitStream(
-                sourceName = config.sourceName,
-                sourceSizeBytes = config.sourceSizeBytes,
-                chunkSizeBytes = Ps2SmbBuilder.PS2_UL_CHUNK_BYTES,
-                namingFormat = SplitNamingFormat.ZERO_BASED_000,
-                computeChecksum = config.verifyChecksums,
-                customPartName = { partIndex ->
-                  Ps2SmbBuilder.ulPartFileName(cleanTitle, cleanId, partIndex)
-                },
-                openInput = {
-                  resolver.openInputStream(config.sourceUri)
-                    ?: throw IOException("Cannot read ${config.sourceName}")
-                },
-                openPartOutput = { _, partFileName ->
-                  val outUri =
-                    SafFileHelper.createOrReplaceDocument(
-                      resolver = resolver,
-                      treeUri = config.outputTreeUri,
-                      parentDocUri = baseDocUri,
-                      fileName = partFileName,
-                      isSplitPart = true,
-                      overwriteExisting = config.overwriteExisting,
-                    )
-                  resolver.openOutputStream(outUri, "w")
-                    ?: resolver.openOutputStream(outUri)
-                    ?: throw IOException("Cannot write $partFileName")
-                },
-                onProgress = { event ->
-                  val elapsed = (SystemClock.elapsedRealtime() - startMs).coerceAtLeast(1L)
-                  val speed = (event.bytesTransferredInFile * 1000L) / elapsed
-                  val pct =
-                    if (config.sourceSizeBytes > 0L) {
-                      ((event.bytesTransferredInFile * 100L) / config.sourceSizeBytes).toInt().coerceIn(0, 100)
-                    } else {
-                      0
-                    }
-                  TransferCoordinator.setPs2Progress(
-                    TransferProgressState.Running(
-                      isJoinMode = false,
-                      currentFileName = cleanTitle,
-                      currentPartLabel =
-                        "Part ${event.currentPartIndex + 1}/${event.totalParts}: ${event.currentPartName}",
-                      fileIndex = 1,
-                      totalFiles = 1,
-                      bytesProcessed = event.bytesTransferredInFile,
-                      totalBytes = config.sourceSizeBytes,
-                      speedBytesPerSec = speed,
-                      elapsedMillis = elapsed,
-                    )
-                  )
-                  updateProgressNotification(
-                    title = "Splitting $cleanTitle ($cleanId)",
-                    detail = "Part ${event.currentPartIndex + 1}/${event.totalParts} • ${SplitNaming.formatSpeed(speed)}",
-                    progressPercent = pct,
-                  )
-                },
-              )
-
-            if (!result.byteExact || !result.checksumMatched) {
-              throw IOException("Verification failed for ${config.sourceName}")
-            }
-
-            // Read existing ul.cfg (if any), reconcile with all ul.* files on drive, then upsert this game
-            val existingCfgUri =
-              SafFileHelper.findChildFileUri(
-                resolver = resolver,
-                treeUri = config.outputTreeUri,
-                parentDocUri = baseDocUri,
-                fileName = Ps2SmbBuilder.UL_CFG_FILE_NAME,
-              )
-            val existingCfgBytes =
-              existingCfgUri?.let { uri ->
-                resolver.openInputStream(uri)?.use { it.readBytes() }
-              }
-            val diskFileNames = SafFileHelper.listChildFiles(resolver, config.outputTreeUri, baseDocUri).map { it.second }
-            val reconciled =
-              Ps2SmbBuilder.reconcileUlCfgEntries(
-                existingEntries = Ps2SmbBuilder.parseUlCfgBytes(existingCfgBytes),
-                diskFileNames = diskFileNames,
-              )
-            val reconciledBytes = Ps2SmbBuilder.encodeUlCfgEntries(reconciled.entries)
-            val newRecord =
-              Ps2SmbBuilder.buildUlCfgRecord(
-                gameTitle = cleanTitle,
-                gameId = cleanId,
-                partCount = result.parts.size,
-                mediaTypeByte = config.mediaTypeByte,
-              )
-            val mergedCfgBytes = Ps2SmbBuilder.upsertUlCfgBytes(reconciledBytes, newRecord)
-            val outCfgUri =
-              SafFileHelper.createOrReplaceDocument(
-                resolver = resolver,
-                treeUri = config.outputTreeUri,
-                parentDocUri = baseDocUri,
-                fileName = Ps2SmbBuilder.UL_CFG_FILE_NAME,
-                isSplitPart = true,
-                overwriteExisting = true,
-                ignoreCase = true,
-              )
-            (resolver.openOutputStream(outCfgUri, "w")
-              ?: resolver.openOutputStream(outCfgUri)
-              ?: throw IOException("Cannot write ${Ps2SmbBuilder.UL_CFG_FILE_NAME}")).use { out ->
-              out.write(mergedCfgBytes)
-              out.flush()
-            }
-
-            val totalElapsed = (SystemClock.elapsedRealtime() - startMs).coerceAtLeast(1L)
-            TransferCoordinator.setPs2Progress(
-              TransferProgressState.Completed(
-                isJoinMode = false,
-                filesProcessed = 1,
-                filesSkipped = 0,
-                partsCreated = result.parts.size,
-                totalBytesProcessed = result.totalBytesWritten,
-                elapsedMillis = totalElapsed,
-                verifiedChecksums = config.verifyChecksums,
-              )
-            )
-            postCompletionNotification(
-              title = "PS2 game split complete",
-              detail = "$cleanTitle ($cleanId) • ${result.parts.size} x 1 GiB part(s) + ul.cfg",
-            )
-          } else {
-            if (config.sourceSizeBytes > Ps2SmbBuilder.FAT32_MAX_FILE_BYTES) {
-              throw IOException("ISO exceeds FAT32 4 GiB - 1 B ceiling. Enable OPL ul.cfg split mode.")
-            }
-            val targetFolder =
-              if (config.mediaTypeByte == Ps2SmbBuilder.PS2_MEDIA_CD) Ps2SmbFolder.CD else Ps2SmbFolder.DVD
-            val folderDocUri =
-              SafFileHelper.ensureSingleDirectory(
-                resolver = resolver,
-                treeUri = config.outputTreeUri,
-                parentDocUri = baseDocUri,
-                folderName = targetFolder.folderName,
-              )
-            val sourceExt = config.sourceName.substringAfterLast('.', "iso")
-            val oplIsoName = Ps2SmbBuilder.oplIsoFileName(config.gameId, config.gameTitle, sourceExt)
-
-            val copied =
-              StreamSplitter.copyStream(
-                fileName = oplIsoName,
-                expectedBytes = config.sourceSizeBytes,
-                openInput = {
-                  resolver.openInputStream(config.sourceUri)
-                    ?: throw IOException("Cannot read ${config.sourceName}")
-                },
-                openOutput = {
-                  val outUri =
-                    SafFileHelper.createOrReplaceDocument(
-                      resolver = resolver,
-                      treeUri = config.outputTreeUri,
-                      parentDocUri = folderDocUri,
-                      fileName = oplIsoName,
-                      isSplitPart = false,
-                      overwriteExisting = config.overwriteExisting,
-                    )
-                  resolver.openOutputStream(outUri, "w")
-                    ?: resolver.openOutputStream(outUri)
-                    ?: throw IOException("Cannot write $oplIsoName")
-                },
-                onProgress = { bytesCopied ->
-                  val elapsed = (SystemClock.elapsedRealtime() - startMs).coerceAtLeast(1L)
-                  val speed = (bytesCopied * 1000L) / elapsed
-                  val pct =
-                    if (config.sourceSizeBytes > 0L) {
-                      ((bytesCopied * 100L) / config.sourceSizeBytes).toInt().coerceIn(0, 100)
-                    } else {
-                      0
-                    }
-                  TransferCoordinator.setPs2Progress(
-                    TransferProgressState.Running(
-                      isJoinMode = false,
-                      currentFileName = oplIsoName,
-                      currentPartLabel = "Copying to ${targetFolder.folderName}/$oplIsoName",
-                      fileIndex = 1,
-                      totalFiles = 1,
-                      bytesProcessed = bytesCopied,
-                      totalBytes = config.sourceSizeBytes,
-                      speedBytesPerSec = speed,
-                      elapsedMillis = elapsed,
-                    )
-                  )
-                  updateProgressNotification(
-                    title = "Copying $oplIsoName",
-                    detail = "${targetFolder.folderName}/ • ${SplitNaming.formatSpeed(speed)}",
-                    progressPercent = pct,
-                  )
-                },
-              )
-
-            val totalElapsed = (SystemClock.elapsedRealtime() - startMs).coerceAtLeast(1L)
-            TransferCoordinator.setPs2Progress(
-              TransferProgressState.Completed(
-                isJoinMode = false,
-                filesProcessed = 1,
-                filesSkipped = 0,
-                partsCreated = 1,
-                totalBytesProcessed = copied,
-                elapsedMillis = totalElapsed,
-                verifiedChecksums = false,
-              )
-            )
-            postCompletionNotification(
-              title = "PS2 ISO copied",
-              detail = "$oplIsoName saved to ${targetFolder.folderName}/",
-            )
+          when (val dest = config.destination) {
+            is Ps2TransferDestination.UsbSaf -> transferPs2GameToUsbSaf(config, dest, startMs)
+            is Ps2TransferDestination.FtpRouter -> transferPs2GameToFtp(config, dest, startMs)
           }
         } catch (_: CancellationException) {
           TransferCoordinator.setPs2Progress(
@@ -388,6 +177,418 @@ class SplitTransferService : Service() {
           stopForegroundAndSelf()
         }
       }
+  }
+
+  private suspend fun transferPs2GameToUsbSaf(
+    config: ActivePs2GameJobConfig,
+    dest: Ps2TransferDestination.UsbSaf,
+    startMs: Long,
+  ) {
+    val resolver = contentResolver
+    val baseDocUri =
+      Ps2SmbBuilder.resolveOrCreateBaseDocUri(resolver, dest.outputTreeUri, dest.rootMode)
+
+    if (config.splitAsUlCfg) {
+      val cleanTitle = Ps2SmbBuilder.sanitizeGameTitle(config.gameTitle)
+      val cleanId = Ps2SmbBuilder.sanitizeGameId(config.gameId)
+      val result =
+        StreamSplitter.splitStream(
+          sourceName = config.sourceName,
+          sourceSizeBytes = config.sourceSizeBytes,
+          chunkSizeBytes = Ps2SmbBuilder.PS2_UL_CHUNK_BYTES,
+          namingFormat = SplitNamingFormat.ZERO_BASED_000,
+          computeChecksum = config.verifyChecksums,
+          customPartName = { partIndex ->
+            Ps2SmbBuilder.ulPartFileName(cleanTitle, cleanId, partIndex)
+          },
+          openInput = {
+            resolver.openInputStream(config.sourceUri)
+              ?: throw IOException("Cannot read ${config.sourceName}")
+          },
+          openPartOutput = { _, partFileName ->
+            val outUri =
+              SafFileHelper.createOrReplaceDocument(
+                resolver = resolver,
+                treeUri = dest.outputTreeUri,
+                parentDocUri = baseDocUri,
+                fileName = partFileName,
+                isSplitPart = true,
+                overwriteExisting = config.overwriteExisting,
+              )
+            resolver.openOutputStream(outUri, "w")
+              ?: resolver.openOutputStream(outUri)
+              ?: throw IOException("Cannot write $partFileName")
+          },
+          onProgress = { event ->
+            val elapsed = (SystemClock.elapsedRealtime() - startMs).coerceAtLeast(1L)
+            val speed = (event.bytesTransferredInFile * 1000L) / elapsed
+            val pct =
+              if (config.sourceSizeBytes > 0L) {
+                ((event.bytesTransferredInFile * 100L) / config.sourceSizeBytes).toInt().coerceIn(0, 100)
+              } else {
+                0
+              }
+            TransferCoordinator.setPs2Progress(
+              TransferProgressState.Running(
+                isJoinMode = false,
+                currentFileName = cleanTitle,
+                currentPartLabel =
+                  "Part ${event.currentPartIndex + 1}/${event.totalParts}: ${event.currentPartName}",
+                fileIndex = 1,
+                totalFiles = 1,
+                bytesProcessed = event.bytesTransferredInFile,
+                totalBytes = config.sourceSizeBytes,
+                speedBytesPerSec = speed,
+                elapsedMillis = elapsed,
+              )
+            )
+            updateProgressNotification(
+              title = "Splitting $cleanTitle ($cleanId)",
+              detail = "Part ${event.currentPartIndex + 1}/${event.totalParts} • ${SplitNaming.formatSpeed(speed)}",
+              progressPercent = pct,
+            )
+          },
+        )
+
+      if (!result.byteExact || !result.checksumMatched) {
+        throw IOException("Verification failed for ${config.sourceName}")
+      }
+
+      val existingCfgUri =
+        SafFileHelper.findChildFileUri(
+          resolver = resolver,
+          treeUri = dest.outputTreeUri,
+          parentDocUri = baseDocUri,
+          fileName = Ps2SmbBuilder.UL_CFG_FILE_NAME,
+        )
+      val existingCfgBytes =
+        existingCfgUri?.let { uri ->
+          resolver.openInputStream(uri)?.use { it.readBytes() }
+        }
+      val diskFileNames = SafFileHelper.listChildFiles(resolver, dest.outputTreeUri, baseDocUri).map { it.second }
+      val reconciled =
+        Ps2SmbBuilder.reconcileUlCfgEntries(
+          existingEntries = Ps2SmbBuilder.parseUlCfgBytes(existingCfgBytes),
+          diskFileNames = diskFileNames,
+        )
+      val reconciledBytes = Ps2SmbBuilder.encodeUlCfgEntries(reconciled.entries)
+      val newRecord =
+        Ps2SmbBuilder.buildUlCfgRecord(
+          gameTitle = cleanTitle,
+          gameId = cleanId,
+          partCount = result.parts.size,
+          mediaTypeByte = config.mediaTypeByte,
+        )
+      val mergedCfgBytes = Ps2SmbBuilder.upsertUlCfgBytes(reconciledBytes, newRecord)
+      val outCfgUri =
+        SafFileHelper.createOrReplaceDocument(
+          resolver = resolver,
+          treeUri = dest.outputTreeUri,
+          parentDocUri = baseDocUri,
+          fileName = Ps2SmbBuilder.UL_CFG_FILE_NAME,
+          isSplitPart = true,
+          overwriteExisting = true,
+          ignoreCase = true,
+        )
+      (resolver.openOutputStream(outCfgUri, "w")
+        ?: resolver.openOutputStream(outCfgUri)
+        ?: throw IOException("Cannot write ${Ps2SmbBuilder.UL_CFG_FILE_NAME}")).use { out ->
+        out.write(mergedCfgBytes)
+        out.flush()
+      }
+
+      val totalElapsed = (SystemClock.elapsedRealtime() - startMs).coerceAtLeast(1L)
+      TransferCoordinator.setPs2Progress(
+        TransferProgressState.Completed(
+          isJoinMode = false,
+          filesProcessed = 1,
+          filesSkipped = 0,
+          partsCreated = result.parts.size,
+          totalBytesProcessed = result.totalBytesWritten,
+          elapsedMillis = totalElapsed,
+          verifiedChecksums = config.verifyChecksums,
+        )
+      )
+      postCompletionNotification(
+        title = "PS2 game split complete",
+        detail = "$cleanTitle ($cleanId) • ${result.parts.size} x 1 GiB part(s) + ul.cfg",
+      )
+    } else {
+      if (config.sourceSizeBytes > Ps2SmbBuilder.FAT32_MAX_FILE_BYTES) {
+        throw IOException("ISO exceeds FAT32 4 GiB - 1 B ceiling. Enable OPL ul.cfg split mode.")
+      }
+      val targetFolder =
+        if (config.mediaTypeByte == Ps2SmbBuilder.PS2_MEDIA_CD) Ps2SmbFolder.CD else Ps2SmbFolder.DVD
+      val folderDocUri =
+        SafFileHelper.ensureSingleDirectory(
+          resolver = resolver,
+          treeUri = dest.outputTreeUri,
+          parentDocUri = baseDocUri,
+          folderName = targetFolder.folderName,
+        )
+      val sourceExt = config.sourceName.substringAfterLast('.', "iso")
+      val oplIsoName = Ps2SmbBuilder.oplIsoFileName(config.gameId, config.gameTitle, sourceExt)
+
+      val copied =
+        StreamSplitter.copyStream(
+          fileName = oplIsoName,
+          expectedBytes = config.sourceSizeBytes,
+          openInput = {
+            resolver.openInputStream(config.sourceUri)
+              ?: throw IOException("Cannot read ${config.sourceName}")
+          },
+          openOutput = {
+            val outUri =
+              SafFileHelper.createOrReplaceDocument(
+                resolver = resolver,
+                treeUri = dest.outputTreeUri,
+                parentDocUri = folderDocUri,
+                fileName = oplIsoName,
+                isSplitPart = false,
+                overwriteExisting = config.overwriteExisting,
+              )
+            resolver.openOutputStream(outUri, "w")
+              ?: resolver.openOutputStream(outUri)
+              ?: throw IOException("Cannot write $oplIsoName")
+          },
+          onProgress = { bytesCopied ->
+            val elapsed = (SystemClock.elapsedRealtime() - startMs).coerceAtLeast(1L)
+            val speed = (bytesCopied * 1000L) / elapsed
+            val pct =
+              if (config.sourceSizeBytes > 0L) {
+                ((bytesCopied * 100L) / config.sourceSizeBytes).toInt().coerceIn(0, 100)
+              } else {
+                0
+              }
+            TransferCoordinator.setPs2Progress(
+              TransferProgressState.Running(
+                isJoinMode = false,
+                currentFileName = oplIsoName,
+                currentPartLabel = "Copying to ${targetFolder.folderName}/$oplIsoName",
+                fileIndex = 1,
+                totalFiles = 1,
+                bytesProcessed = bytesCopied,
+                totalBytes = config.sourceSizeBytes,
+                speedBytesPerSec = speed,
+                elapsedMillis = elapsed,
+              )
+            )
+            updateProgressNotification(
+              title = "Copying $oplIsoName",
+              detail = "${targetFolder.folderName}/ • ${SplitNaming.formatSpeed(speed)}",
+              progressPercent = pct,
+            )
+          },
+        )
+
+      val totalElapsed = (SystemClock.elapsedRealtime() - startMs).coerceAtLeast(1L)
+      TransferCoordinator.setPs2Progress(
+        TransferProgressState.Completed(
+          isJoinMode = false,
+          filesProcessed = 1,
+          filesSkipped = 0,
+          partsCreated = 1,
+          totalBytesProcessed = copied,
+          elapsedMillis = totalElapsed,
+          verifiedChecksums = false,
+        )
+      )
+      postCompletionNotification(
+        title = "PS2 ISO copied",
+        detail = "$oplIsoName saved to ${targetFolder.folderName}/",
+      )
+    }
+  }
+
+  private suspend fun transferPs2GameToFtp(
+    config: ActivePs2GameJobConfig,
+    dest: Ps2TransferDestination.FtpRouter,
+    startMs: Long,
+  ) {
+    val resolver = contentResolver
+    com.example.ftp.FtpDriveClient(dest.config).use { ftpClient ->
+      ftpClient.connect()
+      ftpClient.ensureDirectory(dest.basePath)
+
+      if (config.splitAsUlCfg) {
+        val cleanTitle = Ps2SmbBuilder.sanitizeGameTitle(config.gameTitle)
+        val cleanId = Ps2SmbBuilder.sanitizeGameId(config.gameId)
+        val existingNames =
+          if (!config.overwriteExisting) {
+            ftpClient.listDirectory(dest.basePath).map { it.name.lowercase() }.toSet()
+          } else {
+            emptySet()
+          }
+
+        val result =
+          StreamSplitter.splitStream(
+            sourceName = config.sourceName,
+            sourceSizeBytes = config.sourceSizeBytes,
+            chunkSizeBytes = Ps2SmbBuilder.PS2_UL_CHUNK_BYTES,
+            namingFormat = SplitNamingFormat.ZERO_BASED_000,
+            computeChecksum = config.verifyChecksums,
+            customPartName = { partIndex ->
+              Ps2SmbBuilder.ulPartFileName(cleanTitle, cleanId, partIndex)
+            },
+            openInput = {
+              resolver.openInputStream(config.sourceUri)
+                ?: throw IOException("Cannot read ${config.sourceName}")
+            },
+            openPartOutput = { _, partFileName ->
+              if (!config.overwriteExisting && partFileName.lowercase() in existingNames) {
+                throw IOException("FTP file already exists: $partFileName")
+              }
+              ftpClient.openUploadStream(
+                com.example.ftp.FtpPathUtils.joinPath(dest.basePath, partFileName)
+              )
+            },
+            onProgress = { event ->
+              val elapsed = (SystemClock.elapsedRealtime() - startMs).coerceAtLeast(1L)
+              val speed = (event.bytesTransferredInFile * 1000L) / elapsed
+              val pct =
+                if (config.sourceSizeBytes > 0L) {
+                  ((event.bytesTransferredInFile * 100L) / config.sourceSizeBytes).toInt().coerceIn(0, 100)
+                } else {
+                  0
+                }
+              TransferCoordinator.setPs2Progress(
+                TransferProgressState.Running(
+                  isJoinMode = false,
+                  currentFileName = cleanTitle,
+                  currentPartLabel =
+                    "FTP Part ${event.currentPartIndex + 1}/${event.totalParts}: ${event.currentPartName}",
+                  fileIndex = 1,
+                  totalFiles = 1,
+                  bytesProcessed = event.bytesTransferredInFile,
+                  totalBytes = config.sourceSizeBytes,
+                  speedBytesPerSec = speed,
+                  elapsedMillis = elapsed,
+                )
+              )
+              updateProgressNotification(
+                title = "Uploading $cleanTitle ($cleanId)",
+                detail = "FTP Part ${event.currentPartIndex + 1}/${event.totalParts} • ${SplitNaming.formatSpeed(speed)}",
+                progressPercent = pct,
+              )
+            },
+          )
+
+        if (!result.byteExact || !result.checksumMatched) {
+          throw IOException("Verification failed for ${config.sourceName}")
+        }
+
+        val cfgPath = com.example.ftp.FtpPathUtils.joinPath(dest.basePath, Ps2SmbBuilder.UL_CFG_FILE_NAME)
+        val existingCfgBytes = runCatching { ftpClient.readFileBytes(cfgPath) }.getOrNull()
+        val diskFileNames = ftpClient.listDirectory(dest.basePath).filter { !it.isDirectory }.map { it.name }
+        val reconciled =
+          Ps2SmbBuilder.reconcileUlCfgEntries(
+            existingEntries = Ps2SmbBuilder.parseUlCfgBytes(existingCfgBytes),
+            diskFileNames = diskFileNames,
+          )
+        val reconciledBytes = Ps2SmbBuilder.encodeUlCfgEntries(reconciled.entries)
+        val newRecord =
+          Ps2SmbBuilder.buildUlCfgRecord(
+            gameTitle = cleanTitle,
+            gameId = cleanId,
+            partCount = result.parts.size,
+            mediaTypeByte = config.mediaTypeByte,
+          )
+        val mergedCfgBytes = Ps2SmbBuilder.upsertUlCfgBytes(reconciledBytes, newRecord)
+        ftpClient.writeBytes(cfgPath, mergedCfgBytes)
+
+        val totalElapsed = (SystemClock.elapsedRealtime() - startMs).coerceAtLeast(1L)
+        TransferCoordinator.setPs2Progress(
+          TransferProgressState.Completed(
+            isJoinMode = false,
+            filesProcessed = 1,
+            filesSkipped = 0,
+            partsCreated = result.parts.size,
+            totalBytesProcessed = result.totalBytesWritten,
+            elapsedMillis = totalElapsed,
+            verifiedChecksums = config.verifyChecksums,
+          )
+        )
+        postCompletionNotification(
+          title = "FTP game upload complete",
+          detail = "$cleanTitle ($cleanId) • ${result.parts.size} part(s) + ul.cfg on router",
+        )
+      } else {
+        if (config.sourceSizeBytes > Ps2SmbBuilder.FAT32_MAX_FILE_BYTES) {
+          throw IOException("ISO exceeds FAT32 4 GiB - 1 B ceiling. Enable OPL ul.cfg split mode.")
+        }
+        val targetFolder =
+          if (config.mediaTypeByte == Ps2SmbBuilder.PS2_MEDIA_CD) Ps2SmbFolder.CD else Ps2SmbFolder.DVD
+        val remoteFolderPath = com.example.ftp.FtpPathUtils.joinPath(dest.basePath, targetFolder.folderName)
+        ftpClient.ensureDirectory(remoteFolderPath)
+
+        val sourceExt = config.sourceName.substringAfterLast('.', "iso")
+        val oplIsoName = Ps2SmbBuilder.oplIsoFileName(config.gameId, config.gameTitle, sourceExt)
+        val remoteIsoPath = com.example.ftp.FtpPathUtils.joinPath(remoteFolderPath, oplIsoName)
+
+        if (!config.overwriteExisting) {
+          val exists = ftpClient.listDirectory(remoteFolderPath).any { it.name.equals(oplIsoName, ignoreCase = true) }
+          if (exists) throw IOException("FTP file already exists: ${targetFolder.folderName}/$oplIsoName")
+        }
+
+        val copied =
+          StreamSplitter.copyStream(
+            fileName = oplIsoName,
+            expectedBytes = config.sourceSizeBytes,
+            openInput = {
+              resolver.openInputStream(config.sourceUri)
+                ?: throw IOException("Cannot read ${config.sourceName}")
+            },
+            openOutput = {
+              ftpClient.openUploadStream(remoteIsoPath)
+            },
+            onProgress = { bytesCopied ->
+              val elapsed = (SystemClock.elapsedRealtime() - startMs).coerceAtLeast(1L)
+              val speed = (bytesCopied * 1000L) / elapsed
+              val pct =
+                if (config.sourceSizeBytes > 0L) {
+                  ((bytesCopied * 100L) / config.sourceSizeBytes).toInt().coerceIn(0, 100)
+                } else {
+                  0
+                }
+              TransferCoordinator.setPs2Progress(
+                TransferProgressState.Running(
+                  isJoinMode = false,
+                  currentFileName = oplIsoName,
+                  currentPartLabel = "FTP -> ${targetFolder.folderName}/$oplIsoName",
+                  fileIndex = 1,
+                  totalFiles = 1,
+                  bytesProcessed = bytesCopied,
+                  totalBytes = config.sourceSizeBytes,
+                  speedBytesPerSec = speed,
+                  elapsedMillis = elapsed,
+                )
+              )
+              updateProgressNotification(
+                title = "Uploading $oplIsoName",
+                detail = "FTP ${targetFolder.folderName}/ • ${SplitNaming.formatSpeed(speed)}",
+                progressPercent = pct,
+              )
+            },
+          )
+
+        val totalElapsed = (SystemClock.elapsedRealtime() - startMs).coerceAtLeast(1L)
+        TransferCoordinator.setPs2Progress(
+          TransferProgressState.Completed(
+            isJoinMode = false,
+            filesProcessed = 1,
+            filesSkipped = 0,
+            partsCreated = 1,
+            totalBytesProcessed = copied,
+            elapsedMillis = totalElapsed,
+            verifiedChecksums = false,
+          )
+        )
+        postCompletionNotification(
+          title = "FTP ISO upload complete",
+          detail = "$oplIsoName uploaded to ${targetFolder.folderName}/ on router",
+        )
+      }
+    }
   }
 
   private fun startForegroundWithNotification(

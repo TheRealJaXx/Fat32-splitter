@@ -109,7 +109,7 @@ fun LazyListScope.oplFoldersSection(
           ) {
             Column(modifier = Modifier.weight(1f)) {
               Text(
-                text = ps2UiState.effectiveTargetLabel ?: "No mounted drive chosen",
+                text = ps2UiState.usbTargetLabel ?: "No mounted drive chosen",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -174,7 +174,7 @@ fun LazyListScope.oplFoldersSection(
                   fontWeight = FontWeight.Bold,
                 )
                 Text(
-                  text = if (mode == Ps2RootMode.DRIVE_ROOT) "Direct PS2 USB" else "Network / SMB",
+                  text = if (mode == Ps2RootMode.DRIVE_ROOT) "Direct PS2 USB" else "Router / PS2SMB Share",
                   style = MaterialTheme.typography.labelSmall,
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

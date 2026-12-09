@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -60,6 +61,7 @@ import com.example.ui.theme.PsTheme
 @Composable
 fun Ps2DriveGamesCard(
   library: Ps2DriveLibrary,
+  isFtpSlot: Boolean = false,
   autoDownloadArtwork: Boolean,
   downloadingArtGameIds: Set<String>,
   isDownloadingAllArt: Boolean,
@@ -68,6 +70,7 @@ fun Ps2DriveGamesCard(
   onToggleAutoDownloadArtwork: (Boolean) -> Unit,
   onDownloadAllArtwork: () -> Unit,
   onDownloadSingleArtwork: (Ps2DriveGame) -> Unit,
+  onSelectGame: (Ps2DriveGame) -> Unit = {},
   onRequestDeleteGame: (Ps2DriveGame) -> Unit,
   modifier: Modifier = Modifier,
 ) {
@@ -84,7 +87,7 @@ fun Ps2DriveGamesCard(
     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
       PsBiosSectionHeader(
         title = "DRIVE GAMES (${library.games.size})",
-        trailingBadge = "MEMORY CARD USB",
+        trailingBadge = if (isFtpSlot) "ROUTER FTP" else "MEMORY CARD USB",
         ledActive = library.games.isNotEmpty(),
       )
 
@@ -95,8 +98,13 @@ fun Ps2DriveGamesCard(
       ) {
         Text(
           text =
-            if (library.games.isEmpty()) "No PS2 games detected on drive yet"
-            else "${library.games.size} game(s) saved in memory blocks",
+            when {
+              library.games.isEmpty() ->
+                if (isFtpSlot) "No PS2 games found on router drive yet"
+                else "No PS2 games detected on drive yet"
+              isFtpSlot -> "${library.games.size} game(s) found on router drive"
+              else -> "${library.games.size} game(s) saved in memory blocks"
+            },
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           modifier = Modifier.weight(1f),
@@ -143,7 +151,7 @@ fun Ps2DriveGamesCard(
                   style = MaterialTheme.typography.labelLarge,
                 )
                 Text(
-                  text = "Saves <GAME_ID>_COV covers into ART/",
+                  text = "Saves covers, full case, CD art & screenshots into ART/",
                   style = MaterialTheme.typography.bodySmall,
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -193,6 +201,7 @@ fun Ps2DriveGamesCard(
               game = game,
               isArtLoading = isArtLoading,
               isBusy = isBusy,
+              onSelectGame = { onSelectGame(game) },
               onDownloadArt = { onDownloadSingleArtwork(game) },
               onDeleteClick = { onRequestDeleteGame(game) },
             )
@@ -209,14 +218,18 @@ private fun Ps2DriveGameRow(
   game: Ps2DriveGame,
   isArtLoading: Boolean,
   isBusy: Boolean,
+  onSelectGame: () -> Unit,
   onDownloadArt: () -> Unit,
   onDeleteClick: () -> Unit,
 ) {
+  val artwork = game.effectiveArtwork
   Surface(
     modifier =
       Modifier
         .fillMaxWidth()
         .psBevelFrame(cornerRadius = 5.dp)
+        .clip(RoundedCornerShape(5.dp))
+        .clickable(enabled = !isBusy, onClick = onSelectGame)
         .testTag("ps2_game_row_${game.gameId}"),
     shape = RoundedCornerShape(5.dp),
     color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
@@ -249,9 +262,11 @@ private fun Ps2DriveGameRow(
           overflow = TextOverflow.Ellipsis,
         )
         Text(
-          text = game.gameId,
+          text = "${game.gameId} • ${artwork.downloadedCount}/${artwork.totalSlots} art • Tap to view",
           style = MaterialTheme.typography.labelSmall,
           color = MaterialTheme.colorScheme.primary,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
         )
       }
 

@@ -406,16 +406,19 @@ fun Ps2AssistApp(
                     Ps2AssistScreen(
                       uiState = ps2UiState,
                       adStatus = adStatus,
+                      onSelectConnectionSlot = ps2ViewModel::selectConnectionSlot,
                       onPickFat32Drive = { ps2DriveLauncher.launch(null) },
                       onOpenFormatTab = {
                         formatViewModel.presetGptFat32()
                         viewModel.selectTab(AppTab.FORMAT)
                       },
                       onSelectRootMode = ps2ViewModel::selectRootMode,
-                      onRefreshDriveLibrary = ps2ViewModel::refreshDriveLibrary,
+                      onRefreshDriveLibrary = { ps2ViewModel.refreshDriveLibrary(autoFetchArt = false) },
                       onToggleAutoDownloadArtwork = ps2ViewModel::toggleAutoDownloadArtwork,
                       onDownloadAllArtwork = ps2ViewModel::downloadMissingArtwork,
                       onDownloadSingleArtwork = ps2ViewModel::downloadArtworkForGame,
+                      onInspectGame = ps2ViewModel::inspectGameDetails,
+                      onDismissGameDetail = ps2ViewModel::dismissGameDetails,
                       onRequestDeleteGame = ps2ViewModel::requestDeleteGame,
                       onConfirmDeleteGame = ps2ViewModel::confirmDeleteGame,
                       onDismissDeleteDialog = ps2ViewModel::dismissDeleteDialog,
@@ -448,6 +451,21 @@ fun Ps2AssistApp(
                       onSafelyEjectDrive = ps2ViewModel::safelyEjectDrive,
                       onOpenStorageSettings = { openAndroidStorageSettings(context) },
                       onDismissEjectDialog = ps2ViewModel::dismissEjectDialog,
+                      onFtpHostChange = ps2ViewModel::updateFtpHost,
+                      onFtpPortChange = ps2ViewModel::updateFtpPort,
+                      onFtpUsernameChange = ps2ViewModel::updateFtpUsername,
+                      onFtpPasswordChange = ps2ViewModel::updateFtpPassword,
+                      onFtpRemotePathChange = ps2ViewModel::updateFtpRemotePath,
+                      onToggleFtpAnonymous = ps2ViewModel::toggleFtpAnonymous,
+                      onToggleFtpEditor = ps2ViewModel::toggleFtpEditor,
+                      onBrowseFtpFolders = ps2ViewModel::openFtpBrowser,
+                      onNavigateFtpBrowser = ps2ViewModel::navigateFtpBrowser,
+                      onNavigateFtpBrowserUp = ps2ViewModel::navigateFtpBrowserUp,
+                      onConfirmFtpBrowserPath = ps2ViewModel::confirmFtpBrowserPath,
+                      onDismissFtpBrowser = ps2ViewModel::dismissFtpBrowser,
+                      onConnectFtpDrive = { ps2ViewModel.connectFtpDrive(autoFetchArt = true) },
+                      onDisconnectFtpDrive = ps2ViewModel::disconnectFtpDrive,
+                      onCreateOplFoldersOnFtp = ps2ViewModel::createOplFoldersOnFtp,
                     )
 
                   AppTab.FORMAT ->

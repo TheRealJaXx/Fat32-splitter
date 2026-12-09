@@ -446,7 +446,7 @@ fun Ps2GameSplitterCard(
 
       Button(
         onClick = onStartPs2Game,
-        enabled = !isBusy && !isRunning && uiState.targetTreeUri != null && uiState.selectedIsoUri != null,
+        enabled = !isBusy && !isRunning && uiState.hasActiveTarget && uiState.selectedIsoUri != null,
         modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).testTag("ps2_split_game_button"),
         shape = MaterialTheme.shapes.small,
       ) {
@@ -455,9 +455,12 @@ fun Ps2GameSplitterCard(
         Text(
           text =
             when {
-              isRunning -> "Adding Game to Drive..."
-              uiState.targetTreeUri == null -> "Choose USB Drive First"
+              isRunning ->
+                if (uiState.isFtpSlot) "Uploading Game via FTP..." else "Adding Game to Drive..."
+              !uiState.hasActiveTarget ->
+                if (uiState.isFtpSlot) "Connect FTP Drive First" else "Choose USB Drive First"
               uiState.selectedIsoUri == null -> "Pick a PS2 Game Above"
+              uiState.isFtpSlot -> "Upload Game (FTP)"
               else -> "Add Game to Drive"
             },
           maxLines = 1,

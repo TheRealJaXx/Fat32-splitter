@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.model.ThemeMode
@@ -22,6 +23,11 @@ class SettingsRepository(private val context: Context) {
     val AUTO_DOWNLOAD_ARTWORK = booleanPreferencesKey("auto_download_artwork")
     val THEME_MODE = stringPreferencesKey("theme_mode")
     val ACCEPTED_USER_AGREEMENT = booleanPreferencesKey("accepted_user_agreement")
+    val FTP_HOST = stringPreferencesKey("ftp_host")
+    val FTP_PORT = intPreferencesKey("ftp_port")
+    val FTP_USERNAME = stringPreferencesKey("ftp_username")
+    val FTP_REMOTE_PATH = stringPreferencesKey("ftp_remote_path")
+    val FTP_ANONYMOUS = booleanPreferencesKey("ftp_anonymous")
   }
 
   val settingsFlow: Flow<UserSettings> =
@@ -34,6 +40,11 @@ class SettingsRepository(private val context: Context) {
           runCatching { ThemeMode.valueOf(prefs[Keys.THEME_MODE] ?: ThemeMode.DARK.name) }
             .getOrDefault(ThemeMode.DARK),
         acceptedUserAgreement = prefs[Keys.ACCEPTED_USER_AGREEMENT] ?: false,
+        ftpHost = prefs[Keys.FTP_HOST] ?: "192.168.1.1",
+        ftpPort = prefs[Keys.FTP_PORT] ?: 21,
+        ftpUsername = prefs[Keys.FTP_USERNAME] ?: "",
+        ftpRemotePath = prefs[Keys.FTP_REMOTE_PATH] ?: "/",
+        ftpAnonymous = prefs[Keys.FTP_ANONYMOUS] ?: false,
       )
     }
 
@@ -55,5 +66,21 @@ class SettingsRepository(private val context: Context) {
 
   suspend fun updateAcceptedUserAgreement(accepted: Boolean) {
     context.settingsDataStore.edit { it[Keys.ACCEPTED_USER_AGREEMENT] = accepted }
+  }
+
+  suspend fun updateFtpProfile(
+    host: String,
+    port: Int,
+    username: String,
+    remotePath: String,
+    anonymous: Boolean,
+  ) {
+    context.settingsDataStore.edit { prefs ->
+      prefs[Keys.FTP_HOST] = host
+      prefs[Keys.FTP_PORT] = port
+      prefs[Keys.FTP_USERNAME] = username
+      prefs[Keys.FTP_REMOTE_PATH] = remotePath
+      prefs[Keys.FTP_ANONYMOUS] = anonymous
+    }
   }
 }

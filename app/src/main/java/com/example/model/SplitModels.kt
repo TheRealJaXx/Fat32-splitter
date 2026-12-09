@@ -99,4 +99,9 @@ data class UserSettings(
   val autoDownloadArtwork: Boolean = true,
   val themeMode: ThemeMode = ThemeMode.DARK,
   val acceptedUserAgreement: Boolean = false,
+  val ftpHost: String = "192.168.1.1",
+  val ftpPort: Int = 21,
+  val ftpUsername: String = "",
+  val ftpRemotePath: String = "/",
+  val ftpAnonymous: Boolean = false,
 )
