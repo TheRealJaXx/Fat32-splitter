@@ -83,7 +83,7 @@ import com.example.ui.screens.FormatScreen
 import com.example.ui.screens.Ps2AssistScreen
 import com.example.ui.screens.SpecsScreen
 import android.provider.Settings
-import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material3.IconButton
 import com.example.ui.screens.PsStartupSplashScreen
 import com.example.ui.screens.PsTutorialDialog
@@ -282,7 +282,7 @@ fun Ps2AssistApp(
                       modifier = Modifier.testTag("topbar_tutorial_button"),
                     ) {
                       Icon(
-                        imageVector = Icons.Rounded.MenuBook,
+                        imageVector = Icons.AutoMirrored.Rounded.MenuBook,
                         contentDescription = stringResource(R.string.action_tutorial),
                       )
                     }

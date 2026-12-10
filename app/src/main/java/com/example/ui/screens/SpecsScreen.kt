@@ -23,7 +23,7 @@ import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -129,7 +129,7 @@ fun SpecsScreen(
               shape = MaterialTheme.shapes.small,
               modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("specs_tutorial_button"),
             ) {
-              Icon(imageVector = Icons.Rounded.MenuBook, contentDescription = null, modifier = Modifier.size(16.dp))
+              Icon(imageVector = Icons.AutoMirrored.Rounded.MenuBook, contentDescription = null, modifier = Modifier.size(16.dp))
               Spacer(modifier = Modifier.width(6.dp))
               Text("Launch Interactive Tutorial")
             }

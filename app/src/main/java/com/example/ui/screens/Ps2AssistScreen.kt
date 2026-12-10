@@ -22,7 +22,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Eject
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Usb
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -175,7 +175,7 @@ fun Ps2AssistScreen(
               modifier = Modifier.heightIn(min = 48.dp).testTag("ps2_tutorial_button"),
             ) {
               Icon(
-                imageVector = Icons.Rounded.MenuBook,
+                imageVector = Icons.AutoMirrored.Rounded.MenuBook,
                 contentDescription = null,
                 modifier = Modifier.size(16.dp),
               )

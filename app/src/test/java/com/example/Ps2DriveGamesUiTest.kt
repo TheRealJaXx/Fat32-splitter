@@ -10,11 +10,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import com.example.engine.Ps2ArtworkType
 import com.example.engine.Ps2DriveGame
 import com.example.engine.Ps2DriveLibrary
@@ -308,12 +310,20 @@ class Ps2DriveGamesUiTest {
     }
 
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithTag("ps2_slot_2_ftp").assertIsDisplayed()
+    val ps2List = composeTestRule.onNodeWithTag("ps2_options_list")
+    ps2List.performScrollToNode(hasTestTag("ps2_slot_2_ftp"))
+    composeTestRule.onNodeWithTag("ps2_slot_2_ftp").performScrollTo().assertIsDisplayed()
+    ps2List.performScrollToNode(hasTestTag("ps2_ftp_connected_card"))
     composeTestRule.onNodeWithTag("ps2_ftp_connected_card").performScrollTo().assertIsDisplayed()
+    ps2List.performScrollToNode(hasTestTag("ps2_ftp_host_input"))
     composeTestRule.onNodeWithTag("ps2_ftp_host_input").performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithTag("ps2_ftp_browse_button").performScrollTo().assertIsDisplayed()
+    ps2List.performScrollToNode(hasTestTag("ps2_ftp_connect_button"))
     composeTestRule.onNodeWithTag("ps2_ftp_connect_button").performScrollTo().assertIsDisplayed()
+
+    ps2List.performScrollToNode(hasTestTag("ps2_drive_library_card"))
     composeTestRule.onNodeWithText("ROUTER FTP").performScrollTo().assertIsDisplayed()
+    ps2List.performScrollToNode(hasTestTag("ps2_game_row_SCUS_974.81"))
     composeTestRule.onNodeWithText("God of War II").performScrollTo().assertIsDisplayed()
   }
 }
