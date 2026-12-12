@@ -63,7 +63,7 @@ class SplitTransferService : Service() {
         }
         startForegroundWithNotification(
           title = "Formatting ${config.deviceTitle}",
-          detail = "Writing GPT + ${config.filesystem.title} structures...",
+          detail = "Writing ${config.partitionTable.shortLabel} + ${config.filesystem.title} structures...",
           progressPercent = 0,
           indeterminate = false,
         )

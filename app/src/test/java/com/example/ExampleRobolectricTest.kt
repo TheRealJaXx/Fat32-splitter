@@ -83,12 +83,17 @@ class ExampleRobolectricTest {
     val formatList = composeTestRule.onNodeWithTag("format_options_list")
     formatList.performScrollToNode(hasTestTag("format_for_opl_button"))
     composeTestRule.onNodeWithText("Format Drive for OPL (Recommended)").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("format_combo_badge").performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithTag("partition_table_mbr").assertDoesNotExist()
 
-    // Expand advanced format options to verify GPT + FAT32 / exFAT / NTFS
+    // Expand advanced format options to verify MBR / GPT and FAT32 / exFAT / NTFS
     formatList.performScrollToNode(hasTestTag("toggle_advanced_format_button"))
     composeTestRule.onNodeWithTag("toggle_advanced_format_button").performScrollTo().performClick()
     composeTestRule.waitForIdle()
+    formatList.performScrollToNode(hasTestTag("partition_table_mbr"))
+    composeTestRule.onNodeWithTag("partition_table_mbr").performScrollTo().assertIsDisplayed()
+    formatList.performScrollToNode(hasTestTag("partition_table_gpt"))
+    composeTestRule.onNodeWithTag("partition_table_gpt").performScrollTo().assertIsDisplayed()
     formatList.performScrollToNode(hasTestTag("fs_option_exfat"))
     composeTestRule.onNodeWithTag("fs_option_exfat").performScrollTo().assertIsDisplayed()
     formatList.performScrollToNode(hasTestTag("fs_option_fat32"))
@@ -96,7 +101,10 @@ class ExampleRobolectricTest {
     formatList.performScrollToNode(hasTestTag("fs_option_ntfs"))
     composeTestRule.onNodeWithTag("fs_option_ntfs").performScrollTo().assertIsDisplayed()
 
-    // Verify OPL Folders & Drive Prep live under Format
+    // Verify Direct MBR/FAT32 USB Copier and OPL Folders live under Format
+    formatList.performScrollToNode(hasTestTag("direct_usb_card"))
+    composeTestRule.onNodeWithTag("direct_usb_open_button").performScrollTo().assertIsDisplayed()
+
     formatList.performScrollToNode(hasTestTag("opl_folders_card"))
     composeTestRule.onNodeWithTag("ps2_build_folders_button").performScrollTo().assertIsDisplayed()
     formatList.performScrollToNode(hasTestTag("toggle_customize_folders_button"))

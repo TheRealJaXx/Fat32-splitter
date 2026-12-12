@@ -201,6 +201,11 @@ fun Ps2AssistApp(
       ps2ViewModel.checkPs2Files(uris)
     }
 
+  val directUsbCopyFilesLauncher =
+    rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+      formatViewModel.copyDocumentsToDirectUsb(uris)
+    }
+
   var pendingAdAfterPermission by remember { mutableStateOf(false) }
 
   val notificationPermLauncher =
@@ -478,6 +483,7 @@ fun Ps2AssistApp(
                       onProbeDrive = formatViewModel::probeDrive,
                       onFormatForOpl = formatViewModel::formatDriveForOpl,
                       onToggleAdvancedOptions = formatViewModel::toggleAdvancedOptions,
+                      onSelectPartitionTable = formatViewModel::selectPartitionTable,
                       onSelectFilesystem = formatViewModel::selectFilesystem,
                       onVolumeLabelChange = formatViewModel::updateVolumeLabel,
                       onSelectClusterSize = formatViewModel::selectClusterSize,
@@ -501,6 +507,17 @@ fun Ps2AssistApp(
                       onPickFilesToCheck = { ps2CheckFilesLauncher.launch(arrayOf("*/*")) },
                       onClearCheckedFiles = ps2ViewModel::clearCheckedFiles,
                       onSafelyEjectUsb = formatViewModel::safelyEjectSelectedDrive,
+                      onOpenDirectUsb = { formatViewModel.openDirectUsb() },
+                      onNavigateDirectFolder = formatViewModel::navigateDirectUsb,
+                      onNavigateDirectUp = formatViewModel::navigateDirectUsbUp,
+                      onPickDirectCopyFiles = { directUsbCopyFilesLauncher.launch(arrayOf("*/*")) },
+                      onOpenNewDirectFolderDialog = formatViewModel::openNewDirectFolderDialog,
+                      onUpdateNewDirectFolderName = formatViewModel::updateNewFolderName,
+                      onConfirmNewDirectFolder = { formatViewModel.createDirectUsbFolder() },
+                      onDismissNewDirectFolderDialog = formatViewModel::dismissNewDirectFolderDialog,
+                      onCreateFmcbAndOplDirectFolders = formatViewModel::createFmcbAndOplFoldersOnDirectUsb,
+                      onDeleteDirectEntry = formatViewModel::deleteDirectUsbEntry,
+                      onDismissDirectUsbError = formatViewModel::dismissDirectUsbError,
                     )
 
                   AppTab.SPECS ->

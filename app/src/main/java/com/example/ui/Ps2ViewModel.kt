@@ -1067,7 +1067,7 @@ class Ps2ViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update {
           it.copy(
             isBuilding = false,
-            buildError = t.message ?: "Android denied folder creation on the selected drive. Format as GPT + FAT32 or exFAT.",
+            buildError = t.message ?: "Android denied folder creation on the selected drive. Format as MBR + FAT32 or exFAT.",
           )
         }
       }

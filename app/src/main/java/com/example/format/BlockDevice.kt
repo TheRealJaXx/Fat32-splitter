@@ -9,11 +9,17 @@ enum class PartitionTableType(
   val title: String,
   val description: String,
 ) {
+  MBR(
+    id = "mbr",
+    shortLabel = "MBR",
+    title = "MBR (Master Boot Record)",
+    description = "Required for FreeMcBoot (FMCB), uLaunchELF, PS2 homebrew apps, and classic OPL USB drives (up to 2 TB).",
+  ),
   GPT(
     id = "gpt",
     shortLabel = "GPT",
     title = "GPT (GUID Partition Table)",
-    description = "Standard GUID Partition Table for Android, Windows/macOS, and large USB drives with exFAT, FAT32, or NTFS.",
+    description = "Modern partition table for >2 TB drives, Grimdoomer OPL, Windows/macOS, and Android.",
   ),
 }
 

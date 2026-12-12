@@ -302,6 +302,82 @@ class DriveFormatterTest {
   }
 
   @Test
+  fun formatGptDriveToMbrFat32WipesStaleGptHeadersAndWritesValidFat32() = runTest {
+    val dev = SparseMemoryBlockDevice(sectorSizeBytes = 512, totalSectors = 1_048_576L)
+
+    // Pre-format as GPT first to verify converting back to MBR erases both Primary and Backup GPT headers
+    DriveFormatCoordinator.formatBlockDevice(
+      device = dev,
+      deviceTitle = "Test USB Pre-GPT",
+      partitionTable = PartitionTableType.GPT,
+      filesystem = TargetFilesystem.FAT32,
+      volumeLabel = "OLDGPT",
+      clusterSizeBytes = 32768,
+      onProgress = { _, _ -> },
+    )
+    assertEquals(PartitionScheme.GPT, MbrWriter.inspectPartitionScheme(dev.readSectors(0, 1), dev.readSectors(1, 1)))
+    assertEquals("EFI PART", String(dev.readSectors(dev.totalSectors - 1L, 1), 0, 8, Charsets.US_ASCII))
+
+    val completed =
+      DriveFormatCoordinator.formatBlockDevice(
+        device = dev,
+        deviceTitle = "Test USB MBR FAT32",
+        partitionTable = PartitionTableType.MBR,
+        filesystem = TargetFilesystem.FAT32,
+        volumeLabel = "PS2USB",
+        clusterSizeBytes = 32768,
+        onProgress = { _, _ -> },
+      )
+
+    assertEquals("MBR + FAT32", completed.formatComboLabel)
+    assertEquals(PartitionTableType.MBR, completed.partitionTable)
+    assertEquals("PS2USB", completed.volumeLabel)
+    assertEquals(2048L, completed.partitionStartLba)
+
+    val sec0 = dev.readSectors(0L, 1)
+    val sec1 = dev.readSectors(1L, 1)
+    val tailSec = dev.readSectors(dev.totalSectors - 1L, 1)
+
+    // Scheme must cleanly report MBR and both Primary + Backup GPT headers must be wiped
+    assertEquals(PartitionScheme.MBR, MbrWriter.inspectPartitionScheme(sec0, sec1))
+    assertEquals(0x0C, sec0[0x1BE + 4].toInt() and 0xFF)
+    assertEquals(2048L, LittleEndian.getU32(sec0, 0x1BE + 8))
+    assertEquals(dev.totalSectors - 2048L, LittleEndian.getU32(sec0, 0x1BE + 12))
+    assertEquals(0x55, sec0[510].toInt() and 0xFF)
+    assertEquals(0xAA, sec0[511].toInt() and 0xFF)
+    assertTrue(sec1.all { it == 0.toByte() })
+    assertTrue(tailSec.all { it == 0.toByte() })
+
+    val vbr = dev.readSectors(completed.partitionStartLba, 1)
+    assertEquals("MSDOS5.0", String(vbr, 3, 8, Charsets.US_ASCII))
+    assertEquals("FAT32   ", String(vbr, 82, 8, Charsets.US_ASCII))
+    assertEquals(2048L, LittleEndian.getU32(vbr, 28))
+  }
+
+  @Test
+  fun formatDriveToMbrExFatWritesValidMbrPartitionAndExFatBoot() = runTest {
+    val dev = SparseMemoryBlockDevice(sectorSizeBytes = 512, totalSectors = 1_048_576L)
+    val completed =
+      DriveFormatCoordinator.formatBlockDevice(
+        device = dev,
+        deviceTitle = "Test USB MBR exFAT",
+        partitionTable = PartitionTableType.MBR,
+        filesystem = TargetFilesystem.EXFAT,
+        volumeLabel = "PS2APPS",
+        clusterSizeBytes = 32768,
+        onProgress = { _, _ -> },
+      )
+
+    assertEquals("MBR + exFAT", completed.formatComboLabel)
+    val sec0 = dev.readSectors(0L, 1)
+    val sec1 = dev.readSectors(1L, 1)
+    assertEquals(PartitionScheme.MBR, MbrWriter.inspectPartitionScheme(sec0, sec1))
+    assertEquals(0x07, sec0[0x1BE + 4].toInt() and 0xFF)
+    val vbr = dev.readSectors(completed.partitionStartLba, 1)
+    assertEquals("EXFAT   ", String(vbr, 3, 8, Charsets.US_ASCII))
+  }
+
+  @Test
   fun ntfsDataRunEncodingHandlesMultiByteRuns() {
     val runs = NtfsFormatter.encodeDataRuns(listOf(4L to 3L, 1024L to 32L))
     assertTrue(runs.isNotEmpty())

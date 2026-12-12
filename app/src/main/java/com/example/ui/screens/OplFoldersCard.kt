@@ -86,7 +86,7 @@ fun LazyListScope.oplFoldersSection(
     ) {
       Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PsBiosSectionHeader(
-          title = "2. OPL FOLDERS",
+          title = "3. OPL FOLDERS (IF MOUNTED)",
           trailingBadge = "${ps2UiState.selectedFolders.size} SELECTED",
           ledActive = ps2UiState.targetTreeUri != null,
         )

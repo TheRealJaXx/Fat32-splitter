@@ -295,9 +295,9 @@ private val Open2LoaderTutorialSteps =
     TutorialStep(
       title = "1. Format USB Drive for OPL",
       tabHint = "FORMAT TAB",
-      summary = "Prepare any USB stick or portable drive for your PlayStation 2.",
+      summary = "Prepare any USB stick or portable drive for FreeMcBoot apps & OPL.",
       detail =
-        "Plug in your USB drive via a USB-C OTG adapter, go to the Format tab, tap Scan USB, and choose Format Drive for OPL (Recommended). Formatting erases all files on the drive, so back up important data first.",
+        "Plug in your USB drive via a USB-C OTG adapter, go to the Format tab, tap Scan USB, and choose Format Drive for OPL (Recommended) for MBR + FAT32 (required for FreeMcBoot, uLaunchELF & OPL). Formatting erases all files on the drive, so back up important data first.",
       icon = Icons.Rounded.Usb,
       targetTab = AppTab.FORMAT,
     ),
