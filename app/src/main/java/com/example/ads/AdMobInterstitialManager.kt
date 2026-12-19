@@ -62,7 +62,7 @@ class AdMobInterstitialManager {
 
   fun initializeAndPreload(context: Context) {
     val appContext = context.applicationContext
-    if (isRobolectricRuntime()) {
+    if (shouldSkipAdSdkInitialization()) {
       return
     }
     if (!sdkInitStarted.compareAndSet(false, true)) {
@@ -86,7 +86,7 @@ class AdMobInterstitialManager {
   }
 
   fun preloadIfNeeded(context: Context) {
-    if (isRobolectricRuntime()) return
+    if (shouldSkipAdSdkInitialization()) return
     val appContext = context.applicationContext
     if (!sdkInitStarted.get()) {
       initializeAndPreload(appContext)
@@ -165,7 +165,7 @@ class AdMobInterstitialManager {
    * Always safe to call even while offline or when an ad hasn't loaded yet.
    */
   fun showIfReady(activity: Activity, onAdClosedOrSkipped: () -> Unit = {}): Boolean {
-    if (isRobolectricRuntime() || activity.isFinishing || activity.isDestroyed) {
+    if (shouldSkipAdSdkInitialization() || activity.isFinishing || activity.isDestroyed) {
       onAdClosedOrSkipped()
       return false
     }
@@ -193,8 +193,39 @@ class AdMobInterstitialManager {
     }
   }
 
+  private fun shouldSkipAdSdkInitialization(): Boolean =
+    isRobolectricRuntime() || isEmulatorRuntime()
+
   private fun isRobolectricRuntime(): Boolean =
     Build.FINGERPRINT.equals("robolectric", ignoreCase = true)
+
+  private fun isEmulatorRuntime(): Boolean =
+    Build.FINGERPRINT.startsWith("generic") ||
+      Build.FINGERPRINT.startsWith("unknown") ||
+      Build.FINGERPRINT.contains("emulator", ignoreCase = true) ||
+      Build.FINGERPRINT.contains("cuttlefish", ignoreCase = true) ||
+      Build.HARDWARE.contains("goldfish", ignoreCase = true) ||
+      Build.HARDWARE.contains("ranchu", ignoreCase = true) ||
+      Build.HARDWARE.contains("cutf", ignoreCase = true) ||
+      Build.HARDWARE.contains("cuttlefish", ignoreCase = true) ||
+      Build.HARDWARE.contains("qemu", ignoreCase = true) ||
+      Build.HARDWARE.contains("vbox", ignoreCase = true) ||
+      Build.BOARD.contains("cutf", ignoreCase = true) ||
+      Build.DEVICE.startsWith("generic", ignoreCase = true) ||
+      Build.DEVICE.contains("vsoc", ignoreCase = true) ||
+      Build.DEVICE.contains("emu64", ignoreCase = true) ||
+      Build.MODEL.contains("Emulator", ignoreCase = true) ||
+      Build.MODEL.contains("Cuttlefish", ignoreCase = true) ||
+      Build.MODEL.contains("Android SDK built for", ignoreCase = true) ||
+      Build.MANUFACTURER.contains("Genymotion", ignoreCase = true) ||
+      Build.PRODUCT.contains("sdk_gphone", ignoreCase = true) ||
+      Build.PRODUCT.contains("google_sdk", ignoreCase = true) ||
+      Build.PRODUCT.contains("cf_", ignoreCase = true) ||
+      Build.PRODUCT.contains("cuttlefish", ignoreCase = true) ||
+      Build.PRODUCT.contains("emulator", ignoreCase = true) ||
+      Build.PRODUCT.contains("simulator", ignoreCase = true) ||
+      Build.PRODUCT.contains("vbox", ignoreCase = true) ||
+      Build.PRODUCT.equals("sdk", ignoreCase = true)
 
   companion object {
     private const val TAG = "AdMobInterstitial"

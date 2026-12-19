@@ -77,13 +77,13 @@ fun Ps2GameSplitterCard(
     modifier =
       Modifier
         .fillMaxWidth()
-        .psBevelFrame(cornerRadius = 6.dp)
+        .psBevelFrame(cornerRadius = 14.dp)
         .testTag("ps2_game_splitter_card"),
     shape = MaterialTheme.shapes.medium,
-    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.88f)),
+    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     border = null,
   ) {
-    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
       PsBiosSectionHeader(
         title = "2. ADD A PS2 GAME",
         trailingBadge =
@@ -129,9 +129,9 @@ fun Ps2GameSplitterCard(
 
       if (uiState.selectedIsoName != null) {
         Surface(
-          modifier = Modifier.fillMaxWidth().psBevelFrame(cornerRadius = 4.dp),
+          modifier = Modifier.fillMaxWidth(),
           shape = MaterialTheme.shapes.small,
-          color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.88f),
+          color = MaterialTheme.colorScheme.surfaceContainerLowest,
         ) {
           Row(
             modifier = Modifier.fillMaxWidth().padding(10.dp),
@@ -207,14 +207,14 @@ fun Ps2GameSplitterCard(
                 modifier =
                   Modifier
                     .heightIn(min = 48.dp)
-                    .psBevelFrame(cornerRadius = 4.dp, highlighted = selected)
+                    .psBevelFrame(cornerRadius = 10.dp, highlighted = selected)
                     .testTag("ps2_media_${label.lowercase()}"),
                 shape = MaterialTheme.shapes.small,
                 colors =
                   CardDefaults.cardColors(
                     containerColor =
-                      if (selected) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f)
-                      else MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.85f)
+                      if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                      else MaterialTheme.colorScheme.surfaceContainerLowest
                   ),
                 border = null,
               ) {

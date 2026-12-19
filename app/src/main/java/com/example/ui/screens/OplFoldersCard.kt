@@ -78,13 +78,13 @@ fun LazyListScope.oplFoldersSection(
       modifier =
         Modifier
           .fillMaxWidth()
-          .psBevelFrame(cornerRadius = 6.dp)
+          .psBevelFrame(cornerRadius = 14.dp)
           .testTag("opl_folders_card"),
       shape = MaterialTheme.shapes.medium,
-      colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.88f)),
+      colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
       border = null,
     ) {
-      Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+      Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PsBiosSectionHeader(
           title = "3. OPL FOLDERS (IF MOUNTED)",
           trailingBadge = "${ps2UiState.selectedFolders.size} SELECTED",
@@ -98,9 +98,9 @@ fun LazyListScope.oplFoldersSection(
 
         // Mounted drive chooser (shared with PS2 tab)
         Surface(
-          modifier = Modifier.fillMaxWidth().psBevelFrame(cornerRadius = 4.dp),
+          modifier = Modifier.fillMaxWidth(),
           shape = MaterialTheme.shapes.small,
-          color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.88f),
+          color = MaterialTheme.colorScheme.surfaceContainerLowest,
         ) {
           Row(
             modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -156,14 +156,14 @@ fun LazyListScope.oplFoldersSection(
               modifier =
                 Modifier
                   .weight(1f)
-                  .psBevelFrame(cornerRadius = 4.dp, highlighted = selected)
+                  .psBevelFrame(cornerRadius = 10.dp, highlighted = selected)
                   .testTag("ps2_root_mode_${mode.id}"),
               shape = MaterialTheme.shapes.small,
               colors =
                 CardDefaults.cardColors(
                   containerColor =
-                    if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
-                    else MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.85f)
+                    if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                    else MaterialTheme.colorScheme.surfaceContainerLowest
                 ),
               border = null,
             ) {
@@ -288,14 +288,14 @@ fun LazyListScope.oplFoldersSection(
         modifier =
           Modifier
             .fillMaxWidth()
-            .psBevelFrame(cornerRadius = 4.dp, highlighted = checked)
+            .psBevelFrame(cornerRadius = 10.dp, highlighted = checked)
             .testTag("ps2_folder_${folder.folderName}"),
         shape = MaterialTheme.shapes.small,
         colors =
           CardDefaults.cardColors(
             containerColor =
-              if (checked) MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f)
-              else MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.85f)
+              if (checked) MaterialTheme.colorScheme.surfaceContainerHigh
+              else MaterialTheme.colorScheme.surfaceContainerLowest
           ),
         border = null,
       ) {

@@ -13,6 +13,7 @@ import android.hardware.usb.UsbManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -33,20 +34,23 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Usb
-import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -67,16 +71,10 @@ import com.example.ads.AdMobInterstitialManager
 import com.example.ads.TransferAdCoordinator
 import com.example.model.AppTab
 import com.example.model.ThemeMode
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.NavigationRailItemDefaults
-import androidx.compose.ui.graphics.Color
 import com.example.ui.FormatViewModel
 import com.example.ui.MainViewModel
 import com.example.ui.Ps2ViewModel
-import com.example.ui.components.PsControllerSymbolsRow
 import com.example.ui.components.PsMemoryCardBackdrop
 import com.example.ui.components.PsMemoryCardGlyph
 import com.example.ui.screens.FormatScreen
@@ -123,8 +121,28 @@ fun Ps2AssistApp(
       ThemeMode.LIGHT -> false
     }
 
-  LaunchedEffect(context) {
-    adManager.initializeAndPreload(context)
+  DisposableEffect(context, darkTheme) {
+    val activity = context.findActivity() as? ComponentActivity
+    activity?.enableEdgeToEdge(
+      statusBarStyle =
+        if (darkTheme) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+      navigationBarStyle =
+        if (darkTheme) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+    )
+    onDispose {}
+  }
+
+  LaunchedEffect(
+    context,
+    uiState.splashDismissed,
+    uiState.settingsLoaded,
+    uiState.settings.acceptedUserAgreement,
+  ) {
+    if (uiState.splashDismissed && uiState.settingsLoaded && uiState.settings.acceptedUserAgreement) {
+      adManager.initializeAndPreload(context)
+    }
   }
 
   LaunchedEffect(Unit) {
@@ -247,38 +265,18 @@ fun Ps2AssistApp(
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             topBar = {
               Column {
-                CenterAlignedTopAppBar(
+                TopAppBar(
                   title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                       PsMemoryCardGlyph(
                         tint = MaterialTheme.colorScheme.primary,
                         ledColor = console.memoryLed,
                       )
-                      Spacer(modifier = Modifier.width(8.dp))
+                      Spacer(modifier = Modifier.width(10.dp))
                       Text(
                         text = stringResource(R.string.app_name),
                         style = MaterialTheme.typography.titleLarge,
                       )
-                      Spacer(modifier = Modifier.width(8.dp))
-                      Surface(
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
-                        shape = MaterialTheme.shapes.extraSmall,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
-                      ) {
-                        Text(
-                          text =
-                            when (uiState.activeTab) {
-                              AppTab.PS2 -> "GAMES"
-                              AppTab.FORMAT -> "DRIVE SETUP"
-                              AppTab.SPECS -> "SETTINGS"
-                            },
-                          style = MaterialTheme.typography.labelSmall,
-                          color = MaterialTheme.colorScheme.onPrimaryContainer,
-                          modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                        )
-                      }
-                      Spacer(modifier = Modifier.width(8.dp))
-                      PsControllerSymbolsRow(symbolSize = 10.dp, spacing = 4.dp)
                     }
                   },
                   actions = {
@@ -293,14 +291,14 @@ fun Ps2AssistApp(
                     }
                   },
                   colors =
-                    TopAppBarDefaults.centerAlignedTopAppBarColors(
-                      containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.9f),
+                    TopAppBarDefaults.topAppBarColors(
+                      containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.85f),
                       titleContentColor = MaterialTheme.colorScheme.onSurface,
                     ),
                 )
                 HorizontalDivider(
                   thickness = 1.dp,
-                  color = console.bevelHighlight.copy(alpha = if (console.isDark) 0.28f else 0.75f),
+                  color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
                 )
               }
             },
@@ -309,17 +307,17 @@ fun Ps2AssistApp(
                 Column {
                   HorizontalDivider(
                     thickness = 1.dp,
-                    color = console.bevelHighlight.copy(alpha = if (console.isDark) 0.30f else 0.8f),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
                   )
                   NavigationBar(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.95f),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.96f),
                     tonalElevation = 0.dp,
                   ) {
                     val navColors =
                       NavigationBarItemDefaults.colors(
                         selectedIconColor = MaterialTheme.colorScheme.primary,
                         selectedTextColor = MaterialTheme.colorScheme.primary,
-                        indicatorColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
+                        indicatorColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
                         unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                       )

@@ -68,7 +68,6 @@ import com.example.engine.Ps2ArtworkManager
 import com.example.engine.Ps2ArtworkType
 import com.example.engine.Ps2DriveGame
 import com.example.ui.components.PsBiosSectionHeader
-import com.example.ui.components.PsControllerSymbolsRow
 import com.example.ui.components.psBevelFrame
 import com.example.ui.theme.PsTheme
 
@@ -94,7 +93,7 @@ fun Ps2GameDetailDialog(
           .fillMaxWidth()
           .padding(horizontal = 16.dp, vertical = 20.dp)
           .widthIn(max = 580.dp)
-          .psBevelFrame(cornerRadius = 8.dp, highlighted = true)
+          .psBevelFrame(cornerRadius = 18.dp)
           .testTag("ps2_game_detail_dialog"),
       shape = MaterialTheme.shapes.large,
       color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -107,18 +106,11 @@ fun Ps2GameDetailDialog(
           horizontalArrangement = Arrangement.SpaceBetween,
         ) {
           Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-              PsBiosSectionHeader(
-                title = "GAME ARTWORK",
-                trailingBadge = "${artwork.downloadedCount}/${artwork.totalSlots} SAVED",
-                ledActive = artwork.hasAnyArtwork,
-                modifier = Modifier.weight(1f),
-              )
-              PsControllerSymbolsRow(symbolSize = 10.dp, spacing = 4.dp)
-            }
+            PsBiosSectionHeader(
+              title = "GAME ARTWORK",
+              trailingBadge = "${artwork.downloadedCount}/${artwork.totalSlots} SAVED",
+              ledActive = artwork.hasAnyArtwork,
+            )
             Text(
               text = game.displayTitle,
               style = MaterialTheme.typography.titleLarge,
@@ -324,11 +316,11 @@ private fun ArtworkPreviewTile(
   Surface(
     modifier =
       modifier
-        .psBevelFrame(cornerRadius = 5.dp, highlighted = imageUri != null)
-        .clip(RoundedCornerShape(5.dp))
+        .psBevelFrame(cornerRadius = 10.dp, highlighted = imageUri != null)
+        .clip(RoundedCornerShape(10.dp))
         .clickable(enabled = imageUri != null, onClick = onClick),
-    shape = RoundedCornerShape(5.dp),
-    color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.9f),
+    shape = RoundedCornerShape(10.dp),
+    color = MaterialTheme.colorScheme.surfaceContainerLowest,
   ) {
     Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
       Box(
@@ -418,11 +410,11 @@ private fun DiscArtworkShowcaseCard(
   Surface(
     modifier =
       modifier
-        .psBevelFrame(cornerRadius = 5.dp, highlighted = discUri != null)
-        .clip(RoundedCornerShape(5.dp))
+        .psBevelFrame(cornerRadius = 10.dp, highlighted = discUri != null)
+        .clip(RoundedCornerShape(10.dp))
         .clickable(enabled = discUri != null, onClick = onClick),
-    shape = RoundedCornerShape(5.dp),
-    color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.9f),
+    shape = RoundedCornerShape(10.dp),
+    color = MaterialTheme.colorScheme.surfaceContainerLowest,
   ) {
     Row(
       modifier = Modifier.fillMaxWidth().padding(10.dp),
@@ -515,7 +507,7 @@ private fun ZoomedArtworkDialog(
           .fillMaxWidth()
           .padding(20.dp)
           .widthIn(max = 560.dp)
-          .psBevelFrame(cornerRadius = 8.dp, highlighted = true)
+          .psBevelFrame(cornerRadius = 18.dp)
           .testTag("ps2_zoomed_artwork_dialog"),
       shape = MaterialTheme.shapes.large,
       color = MaterialTheme.colorScheme.surfaceContainerHigh,

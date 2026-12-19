@@ -91,11 +91,11 @@ fun Ps2FtpConnectionPanel(
         modifier =
           Modifier
             .fillMaxWidth()
-            .psBevelFrame(cornerRadius = 4.dp, highlighted = true)
+            .psBevelFrame(cornerRadius = 10.dp, highlighted = true)
             .testTag("ps2_ftp_connected_card"),
         shape = MaterialTheme.shapes.small,
-        color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.42f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.65f)),
+        color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.28f),
+        border = null,
       ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
           Row(
@@ -187,9 +187,9 @@ fun Ps2FtpConnectionPanel(
 
     if (!uiState.ftpConnected || uiState.showFtpEditor) {
       Surface(
-        modifier = Modifier.fillMaxWidth().psBevelFrame(cornerRadius = 4.dp),
+        modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.small,
-        color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.88f),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
       ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
           Text(
@@ -375,9 +375,9 @@ fun Ps2FtpBrowseDialog(
 ) {
   AlertDialog(
     onDismissRequest = onDismiss,
-    shape = RoundedCornerShape(6.dp),
+    shape = MaterialTheme.shapes.large,
     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-    modifier = Modifier.psBevelFrame(cornerRadius = 6.dp, highlighted = true).testTag("ps2_ftp_browse_dialog"),
+    modifier = Modifier.psBevelFrame(cornerRadius = 18.dp).testTag("ps2_ftp_browse_dialog"),
     title = {
       Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         PsBiosSectionHeader(

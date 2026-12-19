@@ -106,8 +106,8 @@ private val PsMemoryDarkColorScheme =
     onSurfaceVariant = PsTextSecondaryDark,
     surfaceContainerLowest = PsBiosBgDeep,
     surfaceContainerLow = PsBiosSurfaceLow,
-    surfaceContainer = PsBiosSurfaceHigh,
-    surfaceContainerHigh = PsBiosSurfaceHighest,
+    surfaceContainer = PsBiosSurface,
+    surfaceContainerHigh = PsBiosSurfaceHigh,
     surfaceContainerHighest = PsBiosSurfaceHighest,
     outline = PsBiosOutline,
     outlineVariant = PsBiosOutlineVariant,
@@ -146,14 +146,14 @@ private val PsMemoryLightColorScheme =
     outlineVariant = PsGrayOutlineVariant,
   )
 
-// Crisp 90s PlayStation BIOS / Memory Card window geometry
+// Crisp, modern hardware radius geometry
 val Open2LoaderShapes =
   Shapes(
-    extraSmall = RoundedCornerShape(2.dp),
-    small = RoundedCornerShape(4.dp),
-    medium = RoundedCornerShape(6.dp),
-    large = RoundedCornerShape(8.dp),
-    extraLarge = RoundedCornerShape(10.dp),
+    extraSmall = RoundedCornerShape(6.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(14.dp),
+    large = RoundedCornerShape(18.dp),
+    extraLarge = RoundedCornerShape(22.dp),
   )
 
 @Composable

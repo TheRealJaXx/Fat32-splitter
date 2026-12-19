@@ -8,123 +8,123 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.example.R
 
-val ChakraPetchFontFamily = FontFamily(
-  Font(R.font.chakra_petch, FontWeight.Normal),
-  Font(R.font.chakra_petch, FontWeight.Medium),
-  Font(R.font.chakra_petch, FontWeight.SemiBold),
-  Font(R.font.chakra_petch, FontWeight.Bold),
+val SpaceGroteskFontFamily = FontFamily(
+  Font(R.font.space_grotesk, FontWeight.Normal),
+  Font(R.font.space_grotesk, FontWeight.Medium),
+  Font(R.font.space_grotesk, FontWeight.SemiBold),
+  Font(R.font.space_grotesk, FontWeight.Bold),
 )
 
-val RajdhaniFontFamily = FontFamily(
-  Font(R.font.rajdhani, FontWeight.Normal),
-  Font(R.font.rajdhani, FontWeight.Medium),
-  Font(R.font.rajdhani, FontWeight.SemiBold),
-  Font(R.font.rajdhani, FontWeight.Bold),
+val PlusJakartaSansFontFamily = FontFamily(
+  Font(R.font.plus_jakarta_sans, FontWeight.Normal),
+  Font(R.font.plus_jakarta_sans, FontWeight.Medium),
+  Font(R.font.plus_jakarta_sans, FontWeight.SemiBold),
+  Font(R.font.plus_jakarta_sans, FontWeight.Bold),
 )
 
-val ShareTechMonoFontFamily = FontFamily(
-  Font(R.font.share_tech_mono, FontWeight.Normal),
-  Font(R.font.share_tech_mono, FontWeight.Medium),
-  Font(R.font.share_tech_mono, FontWeight.SemiBold),
-  Font(R.font.share_tech_mono, FontWeight.Bold),
+val JetBrainsMonoFontFamily = FontFamily(
+  Font(R.font.jetbrains_mono, FontWeight.Normal),
+  Font(R.font.jetbrains_mono, FontWeight.Medium),
+  Font(R.font.jetbrains_mono, FontWeight.SemiBold),
+  Font(R.font.jetbrains_mono, FontWeight.Bold),
 )
 
 val AppTypography =
   Typography(
     displaySmall =
       TextStyle(
-        fontFamily = ChakraPetchFontFamily,
+        fontFamily = SpaceGroteskFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 32.sp,
         lineHeight = 38.sp,
-        letterSpacing = 0.2.sp,
+        letterSpacing = (-0.5).sp,
       ),
     headlineMedium =
       TextStyle(
-        fontFamily = ChakraPetchFontFamily,
+        fontFamily = SpaceGroteskFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 24.sp,
         lineHeight = 30.sp,
-        letterSpacing = 0.2.sp,
+        letterSpacing = (-0.35).sp,
       ),
     headlineSmall =
       TextStyle(
-        fontFamily = ChakraPetchFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 21.sp,
-        lineHeight = 26.sp,
-        letterSpacing = 0.25.sp,
+        fontFamily = SpaceGroteskFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 22.sp,
+        lineHeight = 28.sp,
+        letterSpacing = (-0.3).sp,
       ),
     titleLarge =
       TextStyle(
-        fontFamily = ChakraPetchFontFamily,
-        fontWeight = FontWeight.Bold,
+        fontFamily = SpaceGroteskFontFamily,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 18.sp,
         lineHeight = 24.sp,
-        letterSpacing = 0.3.sp,
+        letterSpacing = (-0.2).sp,
       ),
     titleMedium =
       TextStyle(
-        fontFamily = ChakraPetchFontFamily,
+        fontFamily = SpaceGroteskFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 16.sp,
         lineHeight = 22.sp,
-        letterSpacing = 0.25.sp,
+        letterSpacing = (-0.1).sp,
       ),
     titleSmall =
       TextStyle(
-        fontFamily = ChakraPetchFontFamily,
+        fontFamily = PlusJakartaSansFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 14.sp,
-        lineHeight = 19.sp,
-        letterSpacing = 0.15.sp,
+        lineHeight = 20.sp,
+        letterSpacing = 0.sp,
       ),
     bodyLarge =
       TextStyle(
-        fontFamily = RajdhaniFontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 16.sp,
+        fontFamily = PlusJakartaSansFontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 15.sp,
         lineHeight = 22.sp,
-        letterSpacing = 0.15.sp,
+        letterSpacing = 0.sp,
       ),
     bodyMedium =
       TextStyle(
-        fontFamily = RajdhaniFontFamily,
-        fontWeight = FontWeight.Medium,
+        fontFamily = PlusJakartaSansFontFamily,
+        fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
-        lineHeight = 19.sp,
-        letterSpacing = 0.15.sp,
+        lineHeight = 20.sp,
+        letterSpacing = 0.sp,
       ),
     bodySmall =
       TextStyle(
-        fontFamily = RajdhaniFontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 13.sp,
-        lineHeight = 17.sp,
-        letterSpacing = 0.15.sp,
+        fontFamily = PlusJakartaSansFontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 12.5.sp,
+        lineHeight = 17.5.sp,
+        letterSpacing = 0.1.sp,
       ),
     labelLarge =
       TextStyle(
-        fontFamily = ChakraPetchFontFamily,
+        fontFamily = PlusJakartaSansFontFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 13.sp,
+        fontSize = 13.5.sp,
         lineHeight = 18.sp,
-        letterSpacing = 0.4.sp,
+        letterSpacing = 0.1.sp,
       ),
     labelMedium =
       TextStyle(
-        fontFamily = ShareTechMonoFontFamily,
-        fontWeight = FontWeight.Normal,
+        fontFamily = JetBrainsMonoFontFamily,
+        fontWeight = FontWeight.Medium,
         fontSize = 11.sp,
         lineHeight = 15.sp,
-        letterSpacing = 0.45.sp,
+        letterSpacing = 0.35.sp,
       ),
     labelSmall =
       TextStyle(
-        fontFamily = ShareTechMonoFontFamily,
+        fontFamily = JetBrainsMonoFontFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 10.sp,
+        fontSize = 10.5.sp,
         lineHeight = 14.sp,
-        letterSpacing = 0.55.sp,
+        letterSpacing = 0.3.sp,
       ),
   )

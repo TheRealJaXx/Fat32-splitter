@@ -62,7 +62,6 @@ import androidx.compose.ui.window.DialogProperties
 import com.example.R
 import com.example.model.AppTab
 import com.example.ui.components.PsBiosSectionHeader
-import com.example.ui.components.PsControllerSymbolsRow
 import com.example.ui.components.PsMemoryCardGlyph
 import com.example.ui.components.psBevelFrame
 import com.example.ui.theme.PsTheme
@@ -92,10 +91,10 @@ fun PsStartupSplashScreen(
       modifier =
         Modifier
           .fillMaxWidth()
-          .widthIn(max = 520.dp)
-          .psBevelFrame(cornerRadius = 8.dp, highlighted = true),
+          .widthIn(max = 500.dp)
+          .psBevelFrame(cornerRadius = 18.dp),
       shape = MaterialTheme.shapes.large,
-      colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f)),
+      colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
       border = null,
     ) {
       Column(
@@ -119,10 +118,8 @@ fun PsStartupSplashScreen(
           )
         }
 
-        PsControllerSymbolsRow(symbolSize = 14.dp, spacing = 8.dp)
-
         Surface(
-          modifier = Modifier.fillMaxWidth().psBevelFrame(cornerRadius = 4.dp),
+          modifier = Modifier.fillMaxWidth().psBevelFrame(cornerRadius = 10.dp),
           shape = MaterialTheme.shapes.small,
           color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f),
           border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.65f)),
@@ -186,9 +183,9 @@ fun PsUserAgreementDialog(
         dismissOnBackPress = !isFirstLaunchGate,
         dismissOnClickOutside = !isFirstLaunchGate,
       ),
-    shape = MaterialTheme.shapes.medium,
+    shape = MaterialTheme.shapes.large,
     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-    modifier = Modifier.psBevelFrame(cornerRadius = 6.dp, highlighted = true).testTag("user_agreement_dialog"),
+    modifier = Modifier.psBevelFrame(cornerRadius = 18.dp).testTag("user_agreement_dialog"),
     icon = {
       Icon(
         imageVector = Icons.Rounded.Gavel,
@@ -209,7 +206,7 @@ fun PsUserAgreementDialog(
         verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
         Surface(
-          modifier = Modifier.fillMaxWidth().psBevelFrame(cornerRadius = 4.dp),
+          modifier = Modifier.fillMaxWidth().psBevelFrame(cornerRadius = 10.dp),
           shape = MaterialTheme.shapes.small,
           color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f),
           border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.65f)),
@@ -241,7 +238,7 @@ fun PsUserAgreementDialog(
         )
 
         Surface(
-          modifier = Modifier.fillMaxWidth().psBevelFrame(cornerRadius = 4.dp),
+          modifier = Modifier.fillMaxWidth().psBevelFrame(cornerRadius = 10.dp),
           shape = MaterialTheme.shapes.small,
           color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.85f),
         ) {
@@ -350,9 +347,9 @@ fun PsTutorialDialog(
 
   AlertDialog(
     onDismissRequest = onDismiss,
-    shape = MaterialTheme.shapes.medium,
+    shape = MaterialTheme.shapes.large,
     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-    modifier = Modifier.psBevelFrame(cornerRadius = 6.dp, highlighted = true).testTag("ps2_tutorial_dialog"),
+    modifier = Modifier.psBevelFrame(cornerRadius = 18.dp).testTag("ps2_tutorial_dialog"),
     icon = {
       Icon(
         imageVector = step.icon,
@@ -501,9 +498,9 @@ fun PsSafeEjectDialog(
 ) {
   AlertDialog(
     onDismissRequest = onDismiss,
-    shape = MaterialTheme.shapes.medium,
+    shape = MaterialTheme.shapes.large,
     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-    modifier = Modifier.psBevelFrame(cornerRadius = 6.dp, highlighted = true).testTag("ps2_eject_dialog"),
+    modifier = Modifier.psBevelFrame(cornerRadius = 18.dp).testTag("ps2_eject_dialog"),
     icon = {
       Icon(
         imageVector = Icons.Rounded.CheckCircle,
@@ -524,7 +521,7 @@ fun PsSafeEjectDialog(
         verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
         Surface(
-          modifier = Modifier.fillMaxWidth().psBevelFrame(cornerRadius = 4.dp),
+          modifier = Modifier.fillMaxWidth().psBevelFrame(cornerRadius = 10.dp),
           shape = MaterialTheme.shapes.small,
           color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.45f),
         ) {

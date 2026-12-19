@@ -48,7 +48,6 @@ import com.example.engine.Ps2RootMode
 import com.example.ui.Ps2ConnectionSlot
 import com.example.ui.Ps2UiState
 import com.example.ui.components.PsBiosSectionHeader
-import com.example.ui.components.PsControllerSymbolsRow
 import com.example.ui.components.psBevelFrame
 import com.example.ui.theme.PsTheme
 
@@ -111,67 +110,53 @@ fun Ps2AssistScreen(
       verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
       item(key = "ps2_hero") {
-        Card(
-          modifier = Modifier.fillMaxWidth().psBevelFrame(cornerRadius = 8.dp, highlighted = true),
-          shape = MaterialTheme.shapes.large,
-          colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.90f)),
-          border = null,
+        Column(
+          modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 4.dp),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-          Column(modifier = Modifier.padding(18.dp)) {
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.SpaceBetween,
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-              ) {
-                Surface(
-                  color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.85f),
-                  shape = MaterialTheme.shapes.extraSmall,
-                  border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.55f)),
-                ) {
-                  Text(
-                    text = "PS2 GAME MANAGER",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onTertiaryContainer,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                  )
-                }
-                PsControllerSymbolsRow(symbolSize = 11.dp, spacing = 4.dp)
-              }
-              OutlinedButton(
-                onClick = onOpenFormatTab,
-                enabled = !isBusy,
-                shape = MaterialTheme.shapes.small,
-                modifier = Modifier.heightIn(min = 48.dp).testTag("ps2_format_fat32_button"),
-              ) {
-                Icon(
-                  imageVector = Icons.Rounded.Usb,
-                  contentDescription = null,
-                  modifier = Modifier.size(16.dp),
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("Setup Drive")
-              }
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Column(modifier = Modifier.weight(1f)) {
+              Text(
+                text = "Open2Loader Games",
+                style = MaterialTheme.typography.headlineSmall,
+              )
+              Spacer(modifier = Modifier.height(2.dp))
+              Text(
+                text = "USB OTG & router FTP game manager",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
             }
-            Spacer(modifier = Modifier.height(10.dp))
-            Text(
-              text = "Open2Loader Games",
-              style = MaterialTheme.typography.headlineSmall,
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-              text = "Manage PS2 ISOs & box art on a USB drive plugged into your phone or your router over FTP.",
-              style = MaterialTheme.typography.bodyMedium,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.width(12.dp))
+            OutlinedButton(
+              onClick = onOpenFormatTab,
+              enabled = !isBusy,
+              shape = MaterialTheme.shapes.small,
+              modifier = Modifier.heightIn(min = 48.dp).testTag("ps2_format_fat32_button"),
+            ) {
+              Icon(
+                imageVector = Icons.Rounded.Usb,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+              )
+              Spacer(modifier = Modifier.width(6.dp))
+              Text("Setup Drive")
+            }
+          }
+
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Start,
+          ) {
             OutlinedButton(
               onClick = onOpenTutorial,
               enabled = !isBusy,
               shape = MaterialTheme.shapes.small,
+              border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
               modifier = Modifier.heightIn(min = 48.dp).testTag("ps2_tutorial_button"),
             ) {
               Icon(
@@ -189,9 +174,9 @@ fun Ps2AssistScreen(
       uiState.buildError?.let { errorMsg ->
         item(key = "ps2_error") {
           Card(
-            modifier = Modifier.fillMaxWidth().psBevelFrame(cornerRadius = 6.dp).testTag("ps2_error_card"),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.65f)),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+            modifier = Modifier.fillMaxWidth().testTag("ps2_error_card"),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.72f)),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.75f)),
             shape = MaterialTheme.shapes.medium,
           ) {
             Row(
@@ -220,20 +205,20 @@ fun Ps2AssistScreen(
 
       item(key = "ps2_drive_target") {
         Card(
-          modifier = Modifier.fillMaxWidth().psBevelFrame(cornerRadius = 6.dp),
+          modifier = Modifier.fillMaxWidth().psBevelFrame(cornerRadius = 14.dp),
           shape = MaterialTheme.shapes.medium,
-          colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.88f)),
+          colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
           border = null,
         ) {
-          Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+          Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val badgeText =
               when {
                 uiState.isFtpSlot -> if (uiState.ftpConnected) "FTP ONLINE" else "FTP OFFLINE"
-                uiState.targetTreeUri != null -> "INSERTED"
-                else -> "EMPTY SLOT"
+                uiState.targetTreeUri != null -> "CONNECTED"
+                else -> "NO DRIVE"
               }
             PsBiosSectionHeader(
-              title = "1. YOUR PS2 DRIVE",
+              title = "1. TARGET DRIVE",
               trailingBadge = badgeText,
               ledActive = uiState.hasActiveTarget,
             )
@@ -241,7 +226,7 @@ fun Ps2AssistScreen(
             // Memory Card Slot 1 (USB OTG) vs Slot 2 (Router FTP)
             Row(
               modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.spacedBy(8.dp),
+              horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
               val slot1Selected = uiState.activeSlot == Ps2ConnectionSlot.SLOT_1_USB
               Card(
@@ -250,19 +235,19 @@ fun Ps2AssistScreen(
                 modifier =
                   Modifier
                     .weight(1f)
-                    .psBevelFrame(cornerRadius = 4.dp, highlighted = slot1Selected)
+                    .psBevelFrame(cornerRadius = 10.dp, highlighted = slot1Selected)
                     .testTag("ps2_slot_1_usb"),
                 shape = MaterialTheme.shapes.small,
                 colors =
                   CardDefaults.cardColors(
                     containerColor =
-                      if (slot1Selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
-                      else MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.85f)
+                      if (slot1Selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                      else MaterialTheme.colorScheme.surfaceContainerLowest
                   ),
                 border = null,
               ) {
                 Column(
-                  modifier = Modifier.padding(10.dp),
+                  modifier = Modifier.padding(12.dp),
                   verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
                   Row(
@@ -277,22 +262,22 @@ fun Ps2AssistScreen(
                         if (slot1Selected) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Canvas(modifier = Modifier.size(7.dp)) {
+                    Canvas(modifier = Modifier.size(6.dp)) {
                       drawCircle(
                         color =
-                          if (uiState.targetTreeUri != null) console.memoryLed
-                          else console.bevelShadow.copy(alpha = 0.6f)
+                          if (uiState.targetTreeUri != null) console.psTriangle
+                          else console.bevelHighlight.copy(alpha = 0.45f)
                       )
                     }
                   }
                   Text(
                     text = "USB Drive",
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                   )
                   Text(
                     text = "Phone USB OTG",
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                   )
                 }
@@ -305,19 +290,19 @@ fun Ps2AssistScreen(
                 modifier =
                   Modifier
                     .weight(1f)
-                    .psBevelFrame(cornerRadius = 4.dp, highlighted = slot2Selected)
+                    .psBevelFrame(cornerRadius = 10.dp, highlighted = slot2Selected)
                     .testTag("ps2_slot_2_ftp"),
                 shape = MaterialTheme.shapes.small,
                 colors =
                   CardDefaults.cardColors(
                     containerColor =
-                      if (slot2Selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
-                      else MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.85f)
+                      if (slot2Selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                      else MaterialTheme.colorScheme.surfaceContainerLowest
                   ),
                 border = null,
               ) {
                 Column(
-                  modifier = Modifier.padding(10.dp),
+                  modifier = Modifier.padding(12.dp),
                   verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
                   Row(
@@ -332,22 +317,22 @@ fun Ps2AssistScreen(
                         if (slot2Selected) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Canvas(modifier = Modifier.size(7.dp)) {
+                    Canvas(modifier = Modifier.size(6.dp)) {
                       drawCircle(
                         color =
-                          if (uiState.ftpConnected) console.memoryLed
-                          else console.bevelShadow.copy(alpha = 0.6f)
+                          if (uiState.ftpConnected) console.psTriangle
+                          else console.bevelHighlight.copy(alpha = 0.45f)
                       )
                     }
                   }
                   Text(
                     text = "FTP Drive",
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                   )
                   Text(
-                    text = "Router USB / Wi-Fi",
-                    style = MaterialTheme.typography.labelSmall,
+                    text = "Router Wi-Fi",
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                   )
                 }

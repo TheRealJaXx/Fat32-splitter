@@ -78,13 +78,13 @@ fun DirectUsbManagerCard(
     modifier =
       modifier
         .fillMaxWidth()
-        .psBevelFrame(cornerRadius = 6.dp, highlighted = directUsb.connected)
+        .psBevelFrame(cornerRadius = 14.dp, highlighted = directUsb.connected)
         .testTag("direct_usb_card"),
     shape = MaterialTheme.shapes.medium,
-    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.88f)),
+    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     border = null,
   ) {
-    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
       PsBiosSectionHeader(
         title = "2. DIRECT MBR / FAT32 USB COPIER",
         trailingBadge =
@@ -130,9 +130,9 @@ fun DirectUsbManagerCard(
       } else {
         // Connected header bar with volume label, space & refresh
         Surface(
-          modifier = Modifier.fillMaxWidth().psBevelFrame(cornerRadius = 4.dp),
+          modifier = Modifier.fillMaxWidth(),
           shape = MaterialTheme.shapes.small,
-          color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.88f),
+          color = MaterialTheme.colorScheme.surfaceContainerLowest,
         ) {
           Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
@@ -306,9 +306,9 @@ fun DirectUsbManagerCard(
   if (directUsb.showNewFolderDialog) {
     AlertDialog(
       onDismissRequest = onDismissNewFolderDialog,
-      shape = MaterialTheme.shapes.medium,
+      shape = MaterialTheme.shapes.large,
       containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-      modifier = Modifier.psBevelFrame(cornerRadius = 6.dp),
+      modifier = Modifier.psBevelFrame(cornerRadius = 18.dp),
       title = { Text("New Folder on USB", style = MaterialTheme.typography.titleMedium) },
       text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -358,12 +358,11 @@ private fun DirectUsbEntryRow(
     modifier =
       Modifier
         .fillMaxWidth()
-        .psBevelFrame(cornerRadius = 4.dp)
         .testTag("direct_usb_entry_${entry.name}"),
     shape = MaterialTheme.shapes.small,
     colors =
       CardDefaults.cardColors(
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.88f)
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
       ),
     border = null,
   ) {
